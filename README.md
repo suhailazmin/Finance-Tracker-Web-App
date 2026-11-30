@@ -56,11 +56,13 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 - **Transfers and refunds counted correctly**: a category can count as a **transfer** (money moving between your own accounts: into savings, paying a credit card bill whose purchases you already record) so it isn't spending or income, or as a **refund** so it lowers spending instead of looking like income. Savings & Investments, Credit Card Payment, Own Account Transfer and Transfer from Savings are transfers by default, and Refund is a refund. Every total, budget, chart and the forecast follow the same rules (`src/lib/totals.ts`)
 - **Export to CSV**: download all your data, or exactly what's on screen, for a backup or a spreadsheet. Monetra can import its own export back
 
+- **Accounts and net worth**: add your bank accounts, e-wallets, cash, savings and credit cards with today's balance, and pick the account when you add a transaction (or import a statement). Monetra keeps each balance up to date and shows your **net worth**. Moving money between your own accounts is one **transfer**, not spending; paying a credit card bill from your bank brings the card back towards zero without counting its purchases twice
+
 ### Planning
 - **Your priorities**: a short list of what needs doing this month, most urgent first, each with one next step: a budget that's over or heading over, spending that may pass your income, a bill waiting to be confirmed, expenses without a category, a goal that's falling behind, and how much you can safely save
 - **Month-end forecast**: "at this pace you'll spend about RM X this month" and how much of your income should be left. It says which days it's based on, keeps everyday spending and recurring bills apart (naming the bills still to come), warns when there's under a week of data, points out a big one-off purchase that's pushing it up (and what it would be without it), and explains how it's worked out
 - **Budgets**: a monthly limit per category with a "today" marker, an estimate for the month end, and **alerts before you go over**
-- **Savings goals**: target, deadline and progress, with how much to save each month. Suggests an emergency fund of 3–6 months of your average spending
+- **Savings goals**: target, deadline and progress, with how much to save each month. Suggests an emergency fund of 3–6 months of your average spending. A transfer into savings (a transaction in a transfer category, a move into a savings account, or a monthly recurring transfer) can **count towards a goal**, so its progress keeps up by itself, including when you edit or delete the transfer
 - **Categories and auto-categorization**: new accounts start with 17 expense categories (Food & Drinks, Transportation, Housing, Bills & Utilities, Health & Medical, Insurance, Debt & Loan Payments, Savings & Investments, Credit Card Payment and more) and 9 income categories (Salary, Freelance & Side Income, Business Income, Bonus & Rewards, Investment Returns, Allowance, Refund, Transfer from Savings, Other Income), each with a short description. Older accounts are offered the missing ones on the Categories page. Create, rename and recolour categories, and an icon is picked from the name. Keyword rules (e.g. `PETRONAS` → Transportation, `PRUDENTIAL` → Insurance) categorize new and imported transactions, and every recommended category comes with rules for common Malaysian merchants
 
 ### On your phone
@@ -68,6 +70,8 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 - **Offline**: opens instantly with no signal and shows your last-loaded data. Transactions you add offline are saved on the phone and sync when you're back online
 - **Made for thumbs**: on phones every button and field is at least 40px tall, and form fields use 16px text so iPhones don't zoom in when you tap them
 - **Pull to refresh**, and pages that load quickly, because each page downloads only when it's opened
+
+- **Bill and budget reminders**: turn them on under Account and get a phone notification around 9 am when a bill is due tomorrow, or a budget is 90% used up (and again if it goes over). Needs a one-time setup, see [Bill reminders](#bill-reminders)
 
 ### Comfort and privacy
 - **Dark mode**: Light, Dark or System (follows your phone)
@@ -105,7 +109,7 @@ In the Supabase dashboard, open **SQL Editor → New query**, paste in [`supabas
 - row-level security, so each user only sees their own rows
 - a trigger that gives every new user default categories and merchant rules
 
-> **Already set up from an older version?** Run [`supabase/migrations/20261127_recurring_transactions.sql`](supabase/migrations/20261127_recurring_transactions.sql) once to add recurring transactions. Until then, the Recurring page shows these steps and the rest of the app works as normal. Run [`supabase/migrations/20261130_more_default_categories.sql`](supabase/migrations/20261130_more_default_categories.sql) too, so new sign-ups start with the full category list, and [`supabase/migrations/20261201_category_kinds.sql`](supabase/migrations/20261201_category_kinds.sql) so categories can count as transfers or refunds (until then every category counts as plain spending or income).
+> **Already set up from an older version?** Run [`supabase/migrations/20261127_recurring_transactions.sql`](supabase/migrations/20261127_recurring_transactions.sql) once to add recurring transactions. Until then, the Recurring page shows these steps and the rest of the app works as normal. Run [`supabase/migrations/20261130_more_default_categories.sql`](supabase/migrations/20261130_more_default_categories.sql) too, so new sign-ups start with the full category list, and [`supabase/migrations/20261201_category_kinds.sql`](supabase/migrations/20261201_category_kinds.sql) so categories can count as transfers or refunds (until then every category counts as plain spending or income). For accounts, goal-linked transfers and reminders, also run [`20261202_accounts.sql`](supabase/migrations/20261202_accounts.sql), [`20261203_goal_links.sql`](supabase/migrations/20261203_goal_links.sql) and [`20261204_reminders.sql`](supabase/migrations/20261204_reminders.sql); each page explains the step until it has run.
 
 ### 3. Configure and run
 
@@ -156,6 +160,19 @@ Every pull request runs the tests, lint and a production build on GitHub Actions
 ### Keeping the free Supabase project awake
 
 Supabase pauses free projects after about a week without activity. The workflow in [`.github/workflows/keep-supabase-awake.yml`](.github/workflows/keep-supabase-awake.yml) runs a tiny read-only query every Monday and Thursday so that doesn't happen. It needs two repository secrets, **Settings → Secrets and variables → Actions**: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. If a run fails, GitHub emails you, which usually means the project was paused. Restore it from the Supabase dashboard.
+
+### Bill reminders
+
+Reminders are phone notifications sent once a day by a GitHub Actions job ([`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) runs [`scripts/send-reminders.ts`](scripts/send-reminders.ts) at 9:00 Malaysia time). To switch them on:
+
+1. Run [`supabase/migrations/20261204_reminders.sql`](supabase/migrations/20261204_reminders.sql) in the Supabase SQL Editor.
+2. Make a key pair: `npx web-push generate-vapid-keys`.
+3. In **Vercel → Settings → Environment Variables**, add `VITE_VAPID_PUBLIC_KEY` with the **public** key and redeploy (and put it in `.env.local` to try it locally with `npm run preview`).
+4. In **GitHub → Settings → Secrets and variables → Actions**, add `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API → service_role), `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`.
+5. In Monetra, open **Account → Reminders → Turn on reminders**. On iPhone, add Monetra to the Home Screen first and open it from there (iOS 16.4 or later).
+6. To try it straight away: **GitHub → Actions → Send reminders → Run workflow**.
+
+> The service_role key can read every account's data, so it only goes in GitHub's encrypted secrets: never in the app, `.env.local` or Vercel. The private VAPID key likewise stays in GitHub only.
 
 ## Project structure
 
