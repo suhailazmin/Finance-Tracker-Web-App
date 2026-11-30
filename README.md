@@ -53,6 +53,7 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 
   Afterwards a **reconciliation** shows every line accounted for: imported, duplicates skipped, left out and unreadable, with the income and expenses imported. **Past imports** lists each statement, and a whole import can be removed (with Undo). Importing the same file twice never creates duplicates
 - **Recurring transactions**: salary, rent and bills are added every month automatically, or shown on the dashboard to confirm when the amount changes (like TNB). Missed months are caught up, and nothing is ever added twice
+- **Transfers and refunds counted correctly**: a category can count as a **transfer** (money moving between your own accounts: into savings, paying a credit card bill whose purchases you already record) so it isn't spending or income, or as a **refund** so it lowers spending instead of looking like income. Savings & Investments, Credit Card Payment, Own Account Transfer and Transfer from Savings are transfers by default, and Refund is a refund. Every total, budget, chart and the forecast follow the same rules (`src/lib/totals.ts`)
 - **Export to CSV**: download all your data, or exactly what's on screen, for a backup or a spreadsheet. Monetra can import its own export back
 
 ### Planning
@@ -60,15 +61,18 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 - **Month-end forecast**: "at this pace you'll spend about RM X this month" and how much of your income should be left. It says which days it's based on, keeps everyday spending and recurring bills apart (naming the bills still to come), warns when there's under a week of data, points out a big one-off purchase that's pushing it up (and what it would be without it), and explains how it's worked out
 - **Budgets**: a monthly limit per category with a "today" marker, an estimate for the month end, and **alerts before you go over**
 - **Savings goals**: target, deadline and progress, with how much to save each month. Suggests an emergency fund of 3–6 months of your average spending
-- **Categories and auto-categorization**: new accounts start with 15 expense categories (Food & Drinks, Transportation, Housing, Bills & Utilities, Health & Medical, Insurance, Debt & Loan Payments, Savings & Investments and more) and 8 income categories (Salary, Freelance & Side Income, Business Income, Bonus & Rewards, Investment Returns, Allowance, Refund, Other Income), each with a short description. Older accounts are offered the missing ones on the Categories page. Create, rename and recolour categories, and an icon is picked from the name. Keyword rules (e.g. `PETRONAS` → Transportation, `PRUDENTIAL` → Insurance) categorize new and imported transactions, and every recommended category comes with rules for common Malaysian merchants
+- **Categories and auto-categorization**: new accounts start with 17 expense categories (Food & Drinks, Transportation, Housing, Bills & Utilities, Health & Medical, Insurance, Debt & Loan Payments, Savings & Investments, Credit Card Payment and more) and 9 income categories (Salary, Freelance & Side Income, Business Income, Bonus & Rewards, Investment Returns, Allowance, Refund, Transfer from Savings, Other Income), each with a short description. Older accounts are offered the missing ones on the Categories page. Create, rename and recolour categories, and an icon is picked from the name. Keyword rules (e.g. `PETRONAS` → Transportation, `PRUDENTIAL` → Insurance) categorize new and imported transactions, and every recommended category comes with rules for common Malaysian merchants
 
 ### On your phone
 - **Installable**: add it to the Home Screen and it opens full screen with a splash screen and a floating tab bar. Every page is reachable from the tab bar, under **More**
 - **Offline**: opens instantly with no signal and shows your last-loaded data. Transactions you add offline are saved on the phone and sync when you're back online
+- **Made for thumbs**: on phones every button and field is at least 40px tall, and form fields use 16px text so iPhones don't zoom in when you tap them
 - **Pull to refresh**, and pages that load quickly, because each page downloads only when it's opened
 
 ### Comfort and privacy
 - **Dark mode**: Light, Dark or System (follows your phone)
+- **Plain-language help**: the dashboard sums up the month in one sentence ("You earned RM 5,850 and spent RM 1,870 so far in November"), and a **?** next to terms like Monthly surplus, Kept from income, Month-end forecast and Your priorities explains them
+- **Getting started**: new accounts get a short checklist (first transaction, salary and bills, a budget, a savings goal) that ticks itself off and disappears when done
 - **Hide amounts**: one tap turns every RM figure into `RM ••••` for using the app in public
 - **Undo** instead of "Are you sure?" for deletes: the message names what was deleted ("Deleted “Uniqlo” · −RM 268.70 · Shopping · 19 Nov 2026") and stays for 10 seconds. Signing out and deleting a category still ask first
 - **Private by design**: Postgres row-level security means every user can only read and write their own data. The copy kept for offline use is deleted when you sign out
@@ -101,7 +105,7 @@ In the Supabase dashboard, open **SQL Editor → New query**, paste in [`supabas
 - row-level security, so each user only sees their own rows
 - a trigger that gives every new user default categories and merchant rules
 
-> **Already set up from an older version?** Run [`supabase/migrations/20261127_recurring_transactions.sql`](supabase/migrations/20261127_recurring_transactions.sql) once to add recurring transactions. Until then, the Recurring page shows these steps and the rest of the app works as normal. Run [`supabase/migrations/20261130_more_default_categories.sql`](supabase/migrations/20261130_more_default_categories.sql) too, so new sign-ups start with the full category list.
+> **Already set up from an older version?** Run [`supabase/migrations/20261127_recurring_transactions.sql`](supabase/migrations/20261127_recurring_transactions.sql) once to add recurring transactions. Until then, the Recurring page shows these steps and the rest of the app works as normal. Run [`supabase/migrations/20261130_more_default_categories.sql`](supabase/migrations/20261130_more_default_categories.sql) too, so new sign-ups start with the full category list, and [`supabase/migrations/20261201_category_kinds.sql`](supabase/migrations/20261201_category_kinds.sql) so categories can count as transfers or refunds (until then every category counts as plain spending or income).
 
 ### 3. Configure and run
 
