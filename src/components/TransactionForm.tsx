@@ -8,11 +8,16 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { findRule } from '../lib/categorize'
-import type { Category, CategoryRule, Transaction, TransactionInput, TransactionType } from '../lib/types'
+import type { Account, Category, CategoryRule, SavingsGoal, Transaction, TransactionInput, TransactionType } from '../lib/types'
+import GoalSelect from './GoalSelect'
 import MoneyInput from './MoneyInput'
 
 type Props = {
   categories: Category[]
+  // your accounts; the form asks which one when there are any
+  accounts?: Account[]
+  // savings goals a transfer can count towards
+  goals?: SavingsGoal[]
   rules?: CategoryRule[]
   initial?: Transaction
   onSubmit: (input: TransactionInput) => Promise<string | undefined>
@@ -22,13 +27,26 @@ type Props = {
 // Positive RM amount with at most 2 decimal places, e.g. 12, 12.5, 12.50
 const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/
 
-export default function TransactionForm({ categories, rules = [], initial, onSubmit, onCancel }: Props) {
+const LAST_ACCOUNT = 'monetra:last-account'
+const lastAccount = () => {
+  try {
+    return localStorage.getItem(LAST_ACCOUNT) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export default function TransactionForm({ categories, accounts = [], goals = [], rules = [], initial, onSubmit, onCancel }: Props) {
   const [type, setType] = useState<TransactionType>(initial?.type ?? 'expense')
   const [date, setDate] = useState(() => initial?.date ?? format(new Date(), 'yyyy-MM-dd'))
   const [description, setDescription] = useState(initial?.description ?? '')
   const [amount, setAmount] = useState(initial ? initial.amount.toFixed(2) : '')
   // null until the user picks a category themselves; until then the rules decide
   const [chosenCategoryId, setChosenCategoryId] = useState<string | null>(initial ? (initial.category_id ?? '') : null)
+  // new transactions start on the account used last time
+  const [accountId, setAccountId] = useState(() => initial?.account_id ?? lastAccount())
+  const accountChoice = accounts.some((a) => a.id === accountId) ? accountId : ''
+  const [goalId, setGoalId] = useState(initial?.goal_id ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -39,6 +57,8 @@ export default function TransactionForm({ categories, rules = [], initial, onSub
   const autoCategoryId = rule && options.some((c) => c.id === rule.category_id) ? rule.category_id : ''
   const categoryId = chosenCategoryId ?? autoCategoryId
   const isAuto = chosenCategoryId === null && autoCategoryId !== ''
+  // a transfer (to savings, or back out of it) can count towards a goal
+  const goalShown = goals.length > 0 && (categories.find((c) => c.id === categoryId)?.kind === 'transfer' || Boolean(initial?.goal_id))
 
   function changeType(next: TransactionType) {
     setType(next)
@@ -65,6 +85,10 @@ export default function TransactionForm({ categories, rules = [], initial, onSub
       description: description.trim(),
       amount: Number(cleanAmount),
       category_id: categoryId || null,
+      // only sent when you have accounts, so saving works before the accounts migration
+      ...(accounts.length ? { account_id: accountChoice || null } : {}),
+      // only sent when a goal is (or was) picked, so saving works before the goal-links migration
+      ...(goalShown && (goalId || initial?.goal_id) ? { goal_id: goalId || null } : {}),
     })
     setSaving(false)
 
@@ -72,6 +96,11 @@ export default function TransactionForm({ categories, rules = [], initial, onSub
       setError(message)
     } else {
       setError('')
+      try {
+        if (accounts.length) localStorage.setItem(LAST_ACCOUNT, accountChoice)
+      } catch {
+        // storage blocked: it just won't be remembered
+      }
       if (!initial) {
         // keep date and type for quick entry of the next transaction
         setDescription('')
@@ -133,6 +162,21 @@ export default function TransactionForm({ categories, rules = [], initial, onSub
           ))}
         </NativeSelect>
       </Field>
+
+      {goalShown && <GoalSelect goals={goals} value={goalId} onChange={setGoalId} direction={type === 'income' ? 'out' : 'in'} />}
+
+      {accounts.length > 0 && !initial?.to_account_id && (
+        <Field label={type === 'income' ? 'Into account' : 'From account'} hint="Keeps that account’s balance up to date.">
+          <NativeSelect className="w-full" value={accountChoice} onChange={(e) => setAccountId(e.target.value)}>
+            <NativeSelectOption value="">No account</NativeSelectOption>
+            {accounts.map((a) => (
+              <NativeSelectOption key={a.id} value={a.id}>
+                {a.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </Field>
+      )}
 
       {error && <FormMessage>{error}</FormMessage>}
 

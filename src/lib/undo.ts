@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 import { refreshAll } from './refresh'
 import { friendlyError } from './errors'
 
-export type Table = 'transactions' | 'budgets' | 'savings_goals' | 'category_rules' | 'recurring_transactions'
+export type Table = 'transactions' | 'budgets' | 'savings_goals' | 'category_rules' | 'recurring_transactions' | 'accounts'
 
 // long enough to read which item it was and reach the button
 export const UNDO_MS = 10_000

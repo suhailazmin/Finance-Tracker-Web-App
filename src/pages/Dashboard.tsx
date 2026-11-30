@@ -18,6 +18,7 @@ import BudgetSummary from '../components/BudgetSummary'
 import DashboardHero from '../components/DashboardHero'
 import DueRecurring from '../components/DueRecurring'
 import EmptyState from '../components/EmptyState'
+import AccountsSummary from '../components/AccountsSummary'
 import ForecastCard from '../components/ForecastCard'
 import GettingStarted from '../components/GettingStarted'
 import PrioritiesCard from '../components/PrioritiesCard'
@@ -163,6 +164,8 @@ export default function Dashboard() {
       )}
 
       <DueRecurring categories={categories} />
+
+      <AccountsSummary />
 
       {empty ? (
         <Card>

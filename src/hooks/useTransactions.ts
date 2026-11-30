@@ -31,7 +31,7 @@ export function useTransactions(month: Date) {
     const done = beginLoad()
     supabase
       .from('transactions')
-      .select('id, date, description, amount, type, category_id, source, created_at')
+      .select('*') // every column, including account_id once accounts are set up
       .gte('date', from)
       .lte('date', to)
       .order('date', { ascending: false })

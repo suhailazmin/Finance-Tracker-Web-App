@@ -1,0 +1,37 @@
+# Sends bill and budget reminders to everyone who turned them on (Account → Reminders).
+# Runs every morning at 9:00 Malaysia time. Until its secrets are added it just says what's missing.
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   VITE_SUPABASE_URL           already there for keep-supabase-awake
+#   SUPABASE_SERVICE_ROLE_KEY   Supabase → Project Settings → API → service_role (keep it secret)
+#   VAPID_PUBLIC_KEY            from `npx web-push generate-vapid-keys`
+#   VAPID_PRIVATE_KEY           from the same command (keep it secret)
+name: Send reminders
+
+on:
+  schedule:
+    - cron: '0 1 * * *' # 01:00 UTC = 09:00 Malaysia time
+  workflow_dispatch: # run it by hand from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Send reminders
+        run: node scripts/send-reminders.ts
+        env:
+          TZ: Asia/Kuala_Lumpur
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

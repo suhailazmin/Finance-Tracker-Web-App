@@ -4,6 +4,7 @@ import { startOfMonth } from 'date-fns'
 import {
   ChevronDown,
   CloudOff,
+  Landmark,
   LayoutDashboard,
   Ellipsis,
   LogOut,
@@ -50,6 +51,7 @@ const links = [
   { to: '/', label: 'Dashboard', hint: 'Your month at a glance', icon: LayoutDashboard },
   { to: '/transactions', label: 'Transactions', hint: 'Everything you earned and spent', icon: ReceiptText },
   { to: '/budgets', label: 'Budgets', hint: 'Monthly spending limits', icon: Target },
+  { to: '/accounts', label: 'Accounts', hint: 'Balances and net worth', icon: Landmark },
   { to: '/goals', label: 'Savings goals', hint: 'What you’re saving towards', icon: PiggyBank },
   { to: '/recurring', label: 'Recurring', hint: 'Salary, rent and bills each month', icon: Repeat },
   { to: '/import', label: 'Import statement', hint: 'Add transactions from a bank CSV', icon: Upload },

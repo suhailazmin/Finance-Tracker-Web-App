@@ -19,6 +19,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest,woff2}'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
+        // shows bill and budget reminders and opens the app when one is tapped (src/lib/push.ts)
+        importScripts: ['push-sw.js'],
         runtimeCaching: [
           {
             // Database reads: fresh from the network, the last copy when offline or very slow.

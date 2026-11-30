@@ -14,7 +14,7 @@ export type MonthTotal = {
 }
 
 type Result = { key: string; totals: MonthTotal[]; error: string }
-type Row = { date: string; amount: number | string; type: TransactionType; category_id: string | null; categories: { kind?: CategoryKind } | null }
+type Row = { date: string; amount: number | string; type: TransactionType; category_id: string | null; to_account_id?: string | null; categories: { kind?: CategoryKind } | null }
 
 // Income and expense totals for the `count` months ending with `month` (oldest first)
 export function useMonthlyTotals(month: Date, count = 6) {
@@ -33,7 +33,7 @@ export function useMonthlyTotals(month: Date, count = 6) {
       .from('transactions')
       // with each row's category, so transfers and refunds count the same as everywhere else;
       // categories(*) rather than (kind) so this still works before the kind column exists
-      .select('date, amount, type, category_id, categories(*)')
+      .select('*, categories(*)')
       .gte('date', from)
       .lte('date', to)
       .then(({ data, error }) => {

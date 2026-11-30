@@ -176,3 +176,72 @@ create policy "own rows" on recurring_transactions for all to authenticated
 
 -- Transactions it creates have source = 'recurring' and import_hash = 'recurring:<id>:<yyyy-MM>',
 -- so the existing unique (user_id, import_hash) constraint stops a month being added twice.
+
+-- Accounts and balances (also in supabase/migrations/20261202_accounts.sql for existing projects).
+-- Credit cards hold a negative balance while money is owed; a transfer goes from account_id to to_account_id.
+create table if not exists accounts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  name text not null,
+  type text not null check (type in ('bank','ewallet','cash','credit_card','savings','investment')),
+  opening_balance numeric(12,2) not null default 0,  -- negative for money owed on a credit card
+  opening_date date not null default current_date,  -- transactions from this date count towards the balance
+  color text,
+  archived boolean not null default false,
+  created_at timestamptz default now(),
+  unique (user_id, name)
+);
+
+alter table accounts enable row level security;
+drop policy if exists "own rows" on accounts;
+create policy "own rows" on accounts for all to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+alter table transactions add column if not exists account_id uuid references accounts on delete set null;
+alter table transactions add column if not exists to_account_id uuid references accounts on delete set null;
+create index if not exists transactions_account_idx on transactions (account_id) where account_id is not null;
+create index if not exists transactions_to_account_idx on transactions (to_account_id) where to_account_id is not null;
+
+-- a transfer goes from one account to a different one
+alter table transactions drop constraint if exists transactions_transfer_check;
+alter table transactions add constraint transactions_transfer_check
+  check (to_account_id is null or (account_id is not null and account_id <> to_account_id));
+
+-- recurring items can be paid from (or into) an account too
+alter table recurring_transactions add column if not exists account_id uuid references accounts on delete set null;
+
+-- Savings transfers linked to goals (also in supabase/migrations/20261203_goal_links.sql).
+-- A goal's progress is its current_amount plus its linked transfers.
+alter table transactions add column if not exists goal_id uuid references savings_goals on delete set null;
+alter table recurring_transactions add column if not exists goal_id uuid references savings_goals on delete set null;
+create index if not exists transactions_goal_idx on transactions (goal_id) where goal_id is not null;
+
+-- Bill and budget reminders (also in supabase/migrations/20261204_reminders.sql). Written by the daily
+-- job with the service role key; people can only see and change their own rows.
+create table if not exists push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  endpoint text not null,
+  p256dh text not null,
+  auth text not null,
+  bills boolean not null default true,    -- "TNB electricity is due tomorrow"
+  budgets boolean not null default true,  -- "Food budget is almost used up"
+  created_at timestamptz default now(),
+  unique (user_id, endpoint)
+);
+
+alter table push_subscriptions enable row level security;
+drop policy if exists "own rows" on push_subscriptions;
+create policy "own rows" on push_subscriptions for all to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+create table if not exists sent_reminders (
+  user_id uuid not null references auth.users on delete cascade,
+  key text not null,
+  sent_at timestamptz not null default now(),
+  primary key (user_id, key)
+);
+
+alter table sent_reminders enable row level security;
+drop policy if exists "read own" on sent_reminders;
+create policy "read own" on sent_reminders for select to authenticated using (auth.uid() = user_id);

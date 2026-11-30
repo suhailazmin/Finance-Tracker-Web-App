@@ -36,7 +36,7 @@ export function useTransactionSearch(filters: SearchFilters, enabled: boolean) {
     let ignore = false
     const done = beginLoad()
     const query = applySearch(
-      supabase.from('transactions').select('id, date, description, amount, type, category_id, source, created_at', { count: 'exact' }),
+      supabase.from('transactions').select('*', { count: 'exact' }),
       { q, category, type, from, to }
     )
     query
