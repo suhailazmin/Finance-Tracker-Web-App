@@ -8,12 +8,13 @@ import { Button } from '@/components/ui/button'
 import { findRule } from '../lib/categorize'
 import { formatRM } from '../lib/format'
 import { amountLook, kindsOf } from '../lib/totals'
-import type { Account, Category, CategoryRule, Transaction, TransactionInput } from '../lib/types'
+import type { Account, Category, CategoryRule, SavingsGoal, Transaction, TransactionInput } from '../lib/types'
 
 type Props = {
   transactions: Transaction[] // newest first
   categories: Category[]
   accounts?: Account[]
+  goals?: SavingsGoal[]
   rules: CategoryRule[]
   onUpdate: (id: string, input: TransactionInput) => Promise<string | undefined>
   onRemove: (id: string, detail?: string, title?: string) => Promise<string | undefined>
@@ -22,7 +23,7 @@ type Props = {
 
 // Transactions grouped by day. Tap one for its details; edit inline; delete with Undo.
 // Used for the month view and for search results.
-export default function TransactionList({ transactions, categories, accounts = [], rules, onUpdate, onRemove, highlight }: Props) {
+export default function TransactionList({ transactions, categories, accounts = [], goals = [], rules, onUpdate, onRemove, highlight }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [detailsId, setDetailsId] = useState<string | null>(null)
   const categoryById = new Map(categories.map((c) => [c.id, c]))
@@ -54,6 +55,7 @@ export default function TransactionList({ transactions, categories, accounts = [
         transaction={details}
         category={details ? categoryOf(details) : undefined}
         accountText={details ? accountText(details) : undefined}
+        goalName={details?.goal_id ? goals.find((g) => g.id === details.goal_id)?.name : undefined}
         merchant={{ label: `All “${merchantLabel}”`, to: `/transactions?q=${encodeURIComponent(merchantTerm)}&scope=all` }}
         onOpenChange={(open) => !open && setDetailsId(null)}
         onEdit={() => {
@@ -81,6 +83,7 @@ export default function TransactionList({ transactions, categories, accounts = [
                     <TransactionForm
                       categories={categories}
                       accounts={accounts.filter((a) => !a.archived || a.id === t.account_id)}
+                      goals={goals}
                       rules={rules}
                       initial={t}
                       onSubmit={async (input) => {

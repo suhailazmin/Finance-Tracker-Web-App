@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
 import { useCategories } from '../hooks/useCategories'
 import { useAccounts } from '../hooks/useAccounts'
+import { useSavingsGoals } from '../hooks/useSavingsGoals'
 import { useCategoryRules } from '../hooks/useCategoryRules'
 import { SEARCH_LIMIT, useTransactionSearch } from '../hooks/useTransactionSearch'
 import { useTransactions } from '../hooks/useTransactions'
@@ -84,6 +85,7 @@ export default function Transactions() {
 
   const { categories } = useCategories()
   const { accounts } = useAccounts()
+  const { goals } = useSavingsGoals()
   const activeAccounts = accounts.filter((a) => !a.archived)
   const { rules } = useCategoryRules()
   const monthView = useTransactions(month)
@@ -189,7 +191,7 @@ export default function Transactions() {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div id="add" className="scroll-mt-24 lg:sticky lg:top-24">
           <SectionCard title="Add transaction" description="Categories are picked automatically" icon={Plus}>
-            <TransactionForm categories={categories} accounts={activeAccounts} rules={rules} onSubmit={handleAdd} />
+            <TransactionForm categories={categories} accounts={activeAccounts} goals={goals} rules={rules} onSubmit={handleAdd} />
           </SectionCard>
         </div>
 
@@ -339,6 +341,7 @@ export default function Transactions() {
             transactions={transactions}
             categories={categories}
             accounts={accounts}
+            goals={goals}
             rules={rules}
             onUpdate={view.update}
             onRemove={view.remove}

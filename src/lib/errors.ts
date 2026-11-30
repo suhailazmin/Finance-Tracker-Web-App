@@ -17,6 +17,11 @@ const RULES: { test: (message: string, code: string) => boolean; text: string }[
     text: 'Accounts need a one-time database update: run supabase/migrations/20261202_accounts.sql in the Supabase SQL Editor.',
   },
   {
+    // goal links (supabase/migrations/20261203_goal_links.sql) haven't been set up yet
+    test: (m) => /\bgoal_id\b/i.test(m) && /column|schema cache|does not exist/i.test(m),
+    text: 'Linking transfers to goals needs a one-time database update: run supabase/migrations/20261203_goal_links.sql in the Supabase SQL Editor.',
+  },
+  {
     test: (m) => m.startsWith(OFFLINE_NAME) || /failed to fetch|load failed|networkerror|network request failed/i.test(m),
     text: 'You’re offline or the connection dropped. Check your internet and try again.',
   },

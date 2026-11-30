@@ -26,6 +26,7 @@ export type Transaction = {
   created_at?: string // when it was added to Monetra
   account_id?: string | null // which of your accounts it's from (or into, for income)
   to_account_id?: string | null // set on a transfer between two of your accounts: not spending or income
+  goal_id?: string | null // a savings transfer that counts towards this goal
 }
 
 export type TransactionInput = Omit<Transaction, 'id' | 'source' | 'created_at'>
@@ -55,11 +56,13 @@ export type SavingsGoal = {
   id: string
   name: string
   target_amount: number
-  current_amount: number
+  current_amount: number // full progress as shown (hand-entered + linked transfers)
+  base_amount?: number // the hand-entered part, as stored
+  linked_amount?: number // from transfers linked to the goal
   target_date: string | null // yyyy-mm-dd
 }
 
-export type SavingsGoalInput = Omit<SavingsGoal, 'id'>
+export type SavingsGoalInput = Omit<SavingsGoal, 'id' | 'base_amount' | 'linked_amount'>
 
 export type CategoryRule = {
   id: string
@@ -80,6 +83,7 @@ export type RecurringTransaction = {
   auto_add: boolean // false = ask first on the dashboard
   active: boolean // false = paused
   account_id?: string | null // paid from (or into) this account
+  goal_id?: string | null // each one counts towards this savings goal
 }
 
 export type RecurringInput = Omit<RecurringTransaction, 'id' | 'last_month'>

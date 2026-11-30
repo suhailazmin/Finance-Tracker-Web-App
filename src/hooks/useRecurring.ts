@@ -99,6 +99,7 @@ export async function postOccurrence(item: RecurringTransaction, month: Date, da
       category_id: item.category_id,
       // only sent when set, so posting keeps working before the accounts migration
       ...(item.account_id ? { account_id: item.account_id } : {}),
+      ...(item.goal_id ? { goal_id: item.goal_id } : {}),
       source: 'recurring',
       import_hash: recurringHash(item.id, month),
     },

@@ -7,6 +7,7 @@ import type { SavingsGoal } from '../lib/types'
 // Progress bar plus a one-line plan, shared by the Goals page and the dashboard
 export default function GoalProgress({ goal }: { goal: SavingsGoal }) {
   const share = goal.target_amount > 0 ? goal.current_amount / goal.target_amount : 0
+  const fromTransfers = goal.linked_amount ?? 0
   const plan = goalPlan(goal)
 
   return (
@@ -25,6 +26,9 @@ export default function GoalProgress({ goal }: { goal: SavingsGoal }) {
         />
       </div>
       <p className="mt-1.5 text-xs text-muted-foreground">{planText(plan, goal)}</p>
+      {fromTransfers !== 0 && (
+        <p className="mt-0.5 text-xs text-muted-foreground">Includes {formatRM(fromTransfers)} from linked transfers, kept up to date automatically</p>
+      )}
     </div>
   )
 }

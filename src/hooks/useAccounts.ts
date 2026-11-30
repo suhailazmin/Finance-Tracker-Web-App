@@ -84,7 +84,7 @@ export function useAccounts() {
       return error
     },
     // one transaction from one account to another: not spending or income
-    transfer: async (input: { from: string; to: string; amount: number; date: string; description: string }) => {
+    transfer: async (input: { from: string; to: string; amount: number; date: string; description: string; goalId?: string }) => {
       const { error } = await supabase.from('transactions').insert({
         date: input.date,
         description: input.description,
@@ -93,6 +93,7 @@ export function useAccounts() {
         category_id: null,
         account_id: input.from,
         to_account_id: input.to,
+        ...(input.goalId ? { goal_id: input.goalId } : {}),
       })
       if (error) return friendlyError(error)
       toast.success('Transfer added', { description: `${formatRM(input.amount)} · ${input.description}` })

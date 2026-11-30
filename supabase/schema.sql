@@ -209,3 +209,9 @@ alter table transactions add constraint transactions_transfer_check
 
 -- recurring items can be paid from (or into) an account too
 alter table recurring_transactions add column if not exists account_id uuid references accounts on delete set null;
+
+-- Savings transfers linked to goals (also in supabase/migrations/20261203_goal_links.sql).
+-- A goal's progress is its current_amount plus its linked transfers.
+alter table transactions add column if not exists goal_id uuid references savings_goals on delete set null;
+alter table recurring_transactions add column if not exists goal_id uuid references savings_goals on delete set null;
+create index if not exists transactions_goal_idx on transactions (goal_id) where goal_id is not null;

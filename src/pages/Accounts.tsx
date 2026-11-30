@@ -20,13 +20,16 @@ import { cn } from '@/lib/utils'
 import { useAccounts } from '../hooks/useAccounts'
 import { ACCOUNT_TYPES, accountTypeLabel, isDebt } from '../lib/accounts'
 import { formatRM } from '../lib/format'
-import type { Account, AccountInput, AccountType } from '../lib/types'
+import type { Account, AccountInput, AccountType, SavingsGoal } from '../lib/types'
+import GoalSelect from '../components/GoalSelect'
+import { useSavingsGoals } from '../hooks/useSavingsGoals'
 import migrationSql from '../../supabase/migrations/20261202_accounts.sql?raw'
 
 const today = () => format(new Date(), 'yyyy-MM-dd')
 
 export default function Accounts() {
   const accounts = useAccounts()
+  const { goals } = useSavingsGoals()
   const { loaded, missingTable, error, active, balances, assets, owed, netWorth } = accounts
   const archived = accounts.accounts.filter((a) => a.archived)
 
@@ -45,7 +48,7 @@ export default function Accounts() {
             </SectionCard>
             {active.length >= 2 && (
               <SectionCard title="Move money" description="Between two of your accounts. Not counted as spending or income." icon={ArrowLeftRight} tone="orange">
-                <TransferForm accounts={active} onTransfer={accounts.transfer} />
+                <TransferForm accounts={active} goals={goals} onTransfer={accounts.transfer} />
               </SectionCard>
             )}
           </div>
@@ -287,11 +290,14 @@ function AccountRow({
 
 function TransferForm({
   accounts,
+  goals,
   onTransfer,
 }: {
   accounts: Account[]
-  onTransfer: (input: { from: string; to: string; amount: number; date: string; description: string }) => Promise<string | undefined>
+  goals: SavingsGoal[]
+  onTransfer: (input: { from: string; to: string; amount: number; date: string; description: string; goalId?: string }) => Promise<string | undefined>
 }) {
+  const [goalId, setGoalId] = useState('')
   const [from, setFrom] = useState(accounts[0]?.id ?? '')
   const [to, setTo] = useState(accounts[1]?.id ?? '')
   const [amount, setAmount] = useState('')
@@ -300,13 +306,22 @@ function TransferForm({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const nameOf = (id: string) => accounts.find((a) => a.id === id)?.name ?? ''
+  const toType = accounts.find((a) => a.id === to)?.type
+  const intoSavings = goals.length > 0 && (toType === 'savings' || toType === 'investment')
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (from === to) return setError('Pick two different accounts.')
     if (!(Number(amount) > 0)) return setError('Enter an amount above RM 0.')
     setBusy(true)
-    const message = await onTransfer({ from, to, amount: Number(amount), date, description: note.trim() || `Transfer: ${nameOf(from)} → ${nameOf(to)}` })
+    const message = await onTransfer({
+      from,
+      to,
+      amount: Number(amount),
+      date,
+      description: note.trim() || `Transfer: ${nameOf(from)} → ${nameOf(to)}`,
+      goalId: intoSavings ? goalId || undefined : undefined,
+    })
     setBusy(false)
     if (message) return setError(message)
     setError('')
@@ -338,6 +353,7 @@ function TransferForm({
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </Field>
       </div>
+      {intoSavings && <GoalSelect goals={goals} value={goalId} onChange={setGoalId} />}
       <Field label="Note (optional)">
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={from && to ? `Transfer: ${nameOf(from)} → ${nameOf(to)}` : 'e.g. Monthly ASB'} maxLength={120} />
       </Field>
