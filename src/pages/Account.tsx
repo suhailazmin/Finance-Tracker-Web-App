@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { KeyRound, UserRound } from 'lucide-react'
 import { FormMessage } from '../components/Feedback'
 import AppearanceCard from '../components/AppearanceCard'
+import RemindersCard from '../components/RemindersCard'
 import ExportData from '../components/ExportData'
 import Field from '../components/Field'
 import PageHeader from '../components/PageHeader'
@@ -96,6 +97,8 @@ export default function Account() {
           {error && <FormMessage>{error}</FormMessage>}
         </form>
       </SectionCard>
+
+      <RemindersCard />
 
       <AppearanceCard />
 
