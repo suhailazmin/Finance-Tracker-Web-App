@@ -1,0 +1,129 @@
+import { useState } from 'react'
+import { Sparkles } from 'lucide-react'
+import { toast } from 'sonner'
+import CategoryIcon from './CategoryIcon'
+import { FormMessage } from './Feedback'
+import SectionCard from './SectionCard'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { normalizeKeyword } from '../lib/categorize'
+import { keywordsOf, missingDefaults, type DefaultCategory } from '../lib/defaultCategories'
+import { friendlyError } from '../lib/errors'
+import { refreshAll } from '../lib/refresh'
+import { supabase } from '../lib/supabase'
+import type { Category, CategoryRule } from '../lib/types'
+
+const HIDDEN_KEY = 'monetra:hidden-category-suggestions'
+
+function readHidden(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]') as string[]
+  } catch {
+    return []
+  }
+}
+
+// Monetra's recommended categories this account doesn't have yet, to add in one go (with their
+// auto-categorize keywords). Nothing is added without a tap; "Not now" hides these suggestions.
+export default function SuggestedCategories({ categories, rules }: { categories: Category[]; rules: CategoryRule[] }) {
+  const [hidden, setHidden] = useState(readHidden)
+  const missing = missingDefaults(categories).filter((d) => !hidden.includes(d.name))
+  const [unticked, setUnticked] = useState<Set<string>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  if (missing.length === 0) return null
+  const chosen = missing.filter((d) => !unticked.has(d.name))
+
+  function toggle(name: string, on: boolean) {
+    setUnticked((all) => {
+      const next = new Set(all)
+      if (on) next.delete(name)
+      else next.add(name)
+      return next
+    })
+  }
+
+  function notNow() {
+    const next = [...hidden, ...missing.map((d) => d.name)]
+    setHidden(next)
+    try {
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify(next))
+    } catch {
+      // storage blocked: hidden for this visit only
+    }
+  }
+
+  async function addChosen() {
+    setBusy(true)
+    setError('')
+    const { data, error: addError } = await supabase
+      .from('categories')
+      .insert(chosen.map((d) => ({ name: d.name, type: d.type, color: d.color })))
+      .select('id, name, type')
+    if (addError) {
+      setBusy(false)
+      return setError(friendlyError(addError))
+    }
+    // their keywords, unless a rule for that keyword already exists
+    const taken = new Set(rules.map((r) => normalizeKeyword(r.keyword)))
+    const added = (data ?? []) as Pick<Category, 'id' | 'name' | 'type'>[]
+    const newRules = added.flatMap((c) => {
+      const d = chosen.find((x) => x.name === c.name && x.type === c.type)
+      return d ? keywordsOf(d).filter((k) => !taken.has(k.keyword)).map((k) => ({ keyword: k.keyword, priority: k.priority, category_id: c.id })) : []
+    })
+    let rulesNote = ''
+    if (newRules.length) {
+      const { error: rulesError } = await supabase.from('category_rules').insert(newRules)
+      rulesNote = rulesError ? ' Their auto-categorize keywords couldn’t be added.' : ` Added ${newRules.length} auto-categorize keywords too.`
+    }
+    setBusy(false)
+    toast.success(`Added ${added.length} categor${added.length === 1 ? 'y' : 'ies'}`, { description: rulesNote.trim() || undefined })
+    setUnticked(new Set())
+    await refreshAll()
+  }
+
+  const group = (type: DefaultCategory['type']) => missing.filter((d) => d.type === type)
+
+  return (
+    <SectionCard
+      title="Suggested categories"
+      description="Monetra’s recommended list. Tick the ones you want; each comes with keywords so transactions sort themselves."
+      icon={Sparkles}
+      tone="orange"
+    >
+      <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
+        {(['expense', 'income'] as const).map((type) =>
+          group(type).length ? (
+            <div key={type}>
+              <p className="mb-1 text-xs font-bold tracking-wide text-muted-foreground uppercase">{type === 'expense' ? 'Expenses' : 'Income'}</p>
+              <ul className="divide-y divide-border/70">
+                {group(type).map((d) => (
+                  <li key={d.name}>
+                    <label className="flex cursor-pointer items-center gap-3 py-2">
+                      <Checkbox checked={!unticked.has(d.name)} onCheckedChange={(on) => toggle(d.name, on === true)} aria-label={`Add ${d.name}`} />
+                      <CategoryIcon category={{ id: d.name, name: d.name, type: d.type, color: d.color }} className="size-9" />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-bold">{d.name}</span>
+                        <span className="block text-xs text-muted-foreground">{d.hint}</span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null
+        )}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button onClick={addChosen} disabled={busy || chosen.length === 0}>
+          <Sparkles /> {busy ? 'Adding…' : `Add ${chosen.length} categor${chosen.length === 1 ? 'y' : 'ies'}`}
+        </Button>
+        <Button variant="ghost" onClick={notNow} disabled={busy}>
+          Not now
+        </Button>
+      </div>
+      {error && <FormMessage className="mt-2">{error}</FormMessage>}
+    </SectionCard>
+  )
+}

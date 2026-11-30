@@ -40,7 +40,7 @@ export default function MoneyInput({ value, onChange, placeholder = '0.00', ...p
         toEnd(e)
         props.onFocus?.(e)
       }}
-      className={cn('text-right tabular-nums', props.className)}
+      className={cn('tabular-nums', props.className)}
     />
   )
 }
