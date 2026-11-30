@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { SavingsGoal, SavingsGoalInput } from '../lib/types'
 import { toast } from 'sonner'
+import MoneyInput from './MoneyInput'
 
 type Props = {
   initial?: SavingsGoal
@@ -35,7 +36,7 @@ export default function GoalForm({ initial, defaults, onSubmit, onCancel }: Prop
     const targetAmount = parseAmount(target)
     const currentAmount = saved.trim() ? parseAmount(saved) : 0
     if (!name.trim()) return setError('Give the goal a name.')
-    if (targetAmount === null || targetAmount <= 0) return setError('Enter a target above RM 0 with at most 2 decimals.')
+    if (targetAmount === null || targetAmount <= 0) return setError('Enter a target above RM 0.')
     if (currentAmount === null) return setError('Enter the amount already saved, or leave it empty.')
 
     setBusy(true)
@@ -73,10 +74,10 @@ export default function GoalForm({ initial, defaults, onSubmit, onCancel }: Prop
       </Field>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Target (RM)">
-          <Input inputMode="decimal" placeholder="0.00" value={target} onChange={(e) => setTarget(e.target.value)} required />
+          <MoneyInput value={target} onChange={setTarget} required />
         </Field>
         <Field label="Already saved (RM)">
-          <Input inputMode="decimal" placeholder="0.00" value={saved} onChange={(e) => setSaved(e.target.value)} />
+          <MoneyInput value={saved} onChange={setSaved} />
         </Field>
         <Field label="Target date" hint="Optional">
           <Input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { findRule } from '../lib/categorize'
 import type { Category, CategoryRule, Transaction, TransactionInput, TransactionType } from '../lib/types'
+import MoneyInput from './MoneyInput'
 
 type Props = {
   categories: Category[]
@@ -49,7 +50,7 @@ export default function TransactionForm({ categories, rules = [], initial, onSub
     e.preventDefault()
     const cleanAmount = amount.trim().replace(/,/g, '')
     if (!AMOUNT_PATTERN.test(cleanAmount) || Number(cleanAmount) <= 0) {
-      setError('Enter an amount above RM 0 with at most 2 decimal places.')
+      setError('Enter an amount above RM 0.')
       return
     }
     if (!description.trim()) {
@@ -94,7 +95,7 @@ export default function TransactionForm({ categories, rules = [], initial, onSub
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Amount (RM)">
-          <Input inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          <MoneyInput value={amount} onChange={setAmount} required />
         </Field>
         <Field label="Date">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />

@@ -8,7 +8,6 @@ import PageHeader from '../components/PageHeader'
 import SectionCard from '../components/SectionCard'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import MonthPicker from '../components/MonthPicker'
 import { useBudgets } from '../hooks/useBudgets'
 import { useCategories } from '../hooks/useCategories'
@@ -20,6 +19,7 @@ import { formatRM } from '../lib/format'
 import type { Budget, Category } from '../lib/types'
 import { sumRM } from '../lib/money'
 import { toast } from 'sonner'
+import MoneyInput from '../components/MoneyInput'
 
 // Positive RM amount with at most 2 decimal places
 const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/
@@ -142,7 +142,7 @@ function BudgetRow({ category, budget, spent, pace, projected, onSave, onRemove 
     e.preventDefault()
     const clean = value.trim().replace(/,/g, '')
     if (!AMOUNT_PATTERN.test(clean) || Number(clean) <= 0) {
-      setError('Enter an amount above RM 0 with at most 2 decimal places.')
+      setError('Enter an amount above RM 0.')
       return
     }
     setBusy(true)
@@ -187,12 +187,10 @@ function BudgetRow({ category, budget, spent, pace, projected, onSave, onRemove 
       {editing ? (
         <form onSubmit={handleSubmit} className="mt-3 flex flex-wrap items-center gap-2">
           <span className="text-sm text-muted-foreground">RM</span>
-          <Input
+          <MoneyInput
             autoFocus
-            inputMode="decimal"
-            placeholder="0.00"
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={setValue}
             aria-label={`Monthly limit for ${category.name}`}
             className="w-32"
           />

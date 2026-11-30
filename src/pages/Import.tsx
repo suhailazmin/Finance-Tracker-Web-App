@@ -39,6 +39,7 @@ import { sumRM } from '../lib/money'
 import { supabase } from '../lib/supabase'
 import type { Category, CategoryRule, TransactionType } from '../lib/types'
 import { friendlyError } from '../lib/errors'
+import MoneyInput from '../components/MoneyInput'
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 
@@ -799,7 +800,7 @@ function FixForm({ skipped, onSave, onCancel }: { skipped: SkippedRow; onSave: (
     e.preventDefault()
     const clean = amount.trim().replace(/,/g, '')
     if (!date) return setError('Pick the date.')
-    if (!AMOUNT_PATTERN.test(clean) || Number(clean) <= 0) return setError('Enter an amount above RM 0 with at most 2 decimal places.')
+    if (!AMOUNT_PATTERN.test(clean) || Number(clean) <= 0) return setError('Enter an amount above RM 0.')
     onSave({ line: skipped.line, date, description: description.trim() || 'Bank transaction', amount: Number(clean), type })
   }
 
@@ -820,7 +821,7 @@ function FixForm({ skipped, onSave, onCancel }: { skipped: SkippedRow; onSave: (
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field label="Amount (RM)">
-          <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
+          <MoneyInput value={amount} onChange={setAmount} />
         </Field>
         <Field label="Description">
           <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Petronas" />

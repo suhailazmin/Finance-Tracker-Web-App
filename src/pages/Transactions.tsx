@@ -129,7 +129,7 @@ export default function Transactions() {
     if (location.hash !== '#add') return
     const form = document.getElementById('add')
     form?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    form?.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.focus({ preventScroll: true })
+    form?.querySelector<HTMLInputElement>('input[data-money]')?.focus({ preventScroll: true })
   }, [location.key, location.hash])
 
   const monthName = format(month, 'MMMM yyyy')

@@ -7,7 +7,6 @@ import PageHeader from '../components/PageHeader'
 import SectionCard from '../components/SectionCard'
 import SegmentedControl from '../components/SegmentedControl'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import GoalProgress from '../components/GoalProgress'
 import { useMonthlyTotals } from '../hooks/useMonthlyTotals'
 import { useSavingsGoals } from '../hooks/useSavingsGoals'
@@ -15,6 +14,7 @@ import { formatRM } from '../lib/format'
 import { EMERGENCY_FUND_NAME, averageMonthlyExpenses, roundUpTo100 } from '../lib/goals'
 import type { SavingsGoal, SavingsGoalInput } from '../lib/types'
 import { toast } from 'sonner'
+import MoneyInput from '../components/MoneyInput'
 
 // Positive RM amount with at most 2 decimal places
 const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/
@@ -136,7 +136,7 @@ function GoalCard({ goal, onUpdate, onContribute, onRemove }: GoalCardProps) {
     e.preventDefault()
     const clean = amount.trim().replace(/,/g, '')
     if (!AMOUNT_PATTERN.test(clean) || Number(clean) <= 0) {
-      return setMessage({ ok: false, text: 'Enter an amount above RM 0 with at most 2 decimals.' })
+      return setMessage({ ok: false, text: 'Enter an amount above RM 0.' })
     }
     const value = Number(clean)
     if (direction === -1 && value > goal.current_amount) {
@@ -196,11 +196,9 @@ function GoalCard({ goal, onUpdate, onContribute, onRemove }: GoalCardProps) {
       <GoalProgress goal={goal} />
       <form onSubmit={(e) => move(e, 1)} className="mt-4 flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">RM</span>
-        <Input
-          inputMode="decimal"
-          placeholder="0.00"
+        <MoneyInput
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={setAmount}
           aria-label={`Amount for ${goal.name}`}
           className="w-28"
         />
