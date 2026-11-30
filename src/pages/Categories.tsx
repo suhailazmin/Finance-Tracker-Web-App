@@ -15,9 +15,13 @@ import { Input } from '@/components/ui/input'
 import { categoryUsage, useCategories, type CategoryInput, type CategoryUsage } from '../hooks/useCategories'
 import type { Category, TransactionType } from '../lib/types'
 import { toast } from 'sonner'
+import SuggestedCategories from '../components/SuggestedCategories'
+import { useCategoryRules } from '../hooks/useCategoryRules'
+import { categoryHint } from '../lib/defaultCategories'
 
 export default function Categories() {
   const { categories, loaded, error, add, update, remove } = useCategories()
+  const { rules } = useCategoryRules()
 
   return (
     <div className="space-y-6">
@@ -26,6 +30,7 @@ export default function Categories() {
         description="Group your spending and income. Budgets and auto-categorize rules use these categories."
       />
       {error && <ErrorAlert message={error} />}
+      {loaded && !error && <SuggestedCategories categories={categories} rules={rules} />}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <SectionCard title="New category" icon={Plus} className="lg:sticky lg:top-24">
@@ -145,6 +150,7 @@ function CategoryRow({ category, onSave, onRemove }: RowProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const hint = categoryHint(category.name, category.type)
   const [usage, setUsage] = useState<CategoryUsage | null>(null)
 
   function startEditing() {
@@ -205,7 +211,10 @@ function CategoryRow({ category, onSave, onRemove }: RowProps) {
   return (
     <li className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/40">
       <CategoryIcon category={category} />
-      <p className="min-w-0 flex-1 truncate text-sm font-bold">{category.name}</p>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-bold">{category.name}</p>
+        {hint && <p className="truncate text-xs text-muted-foreground">{hint}</p>}
+      </div>
       <div className="flex">
         <Button
           variant="ghost"
