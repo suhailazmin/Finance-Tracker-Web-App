@@ -25,7 +25,7 @@ export default function ColorPicker({
             title={c.name}
             onClick={() => onChange(c.value)}
             className={cn(
-              'flex size-8 items-center justify-center rounded-full text-white transition-transform outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+              'flex size-8 items-center justify-center rounded-full text-white max-sm:size-10 transition-transform outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
               selected ? 'scale-110 ring-2 ring-foreground/70 ring-offset-2 ring-offset-card' : 'hover:scale-105'
             )}
             style={{ backgroundColor: c.value }}

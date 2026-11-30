@@ -277,7 +277,7 @@ function RuleList({
                   onClick={() => onRemove(r.id, `${r.keyword} → ${g.category.name}`)}
                   variant="ghost"
                   size="icon-xs"
-                  className="rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  className="relative rounded-full text-muted-foreground after:absolute after:-inset-2 hover:bg-destructive/10 hover:text-destructive"
                   aria-label={`Delete rule ${r.keyword}`}
                 >
                   <X />

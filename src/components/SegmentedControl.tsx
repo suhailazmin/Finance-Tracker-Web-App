@@ -31,7 +31,7 @@ export default function SegmentedControl<T extends string | number>({
             aria-pressed={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              'rounded-md px-3 py-1.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+              'rounded-md px-3 py-1.5 transition-colors max-sm:py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
               active ? cn('bg-background font-medium shadow-sm', o.activeClassName) : 'text-muted-foreground hover:text-foreground'
             )}
           >
