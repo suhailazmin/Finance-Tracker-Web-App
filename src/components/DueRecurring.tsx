@@ -6,7 +6,6 @@ import CategoryIcon from './CategoryIcon'
 import { FormMessage } from './Feedback'
 import SectionCard from './SectionCard'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useRecurring } from '../hooks/useRecurring'
 import { formatRM } from '../lib/format'
 import { useAmountsHidden } from '../lib/privacy'
@@ -14,6 +13,7 @@ import { dueToConfirm, type Due } from '../lib/recurring'
 import { refreshAll } from '../lib/refresh'
 import type { Category, RecurringTransaction } from '../lib/types'
 import { toast } from 'sonner'
+import MoneyInput from './MoneyInput'
 
 const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/
 
@@ -102,12 +102,11 @@ function DueRow({ item, due, category, onAdd, onSkip }: RowProps) {
         ) : (
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-muted-foreground">RM</span>
-            <Input
-              inputMode="decimal"
+            <MoneyInput
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={setAmount}
               aria-label={`Amount for ${item.description}`}
-              className="w-24 text-right"
+              className="w-28"
             />
           </div>
         )}

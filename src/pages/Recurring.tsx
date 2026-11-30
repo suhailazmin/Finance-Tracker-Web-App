@@ -24,6 +24,7 @@ import type { Category, CategoryRule, RecurringInput, RecurringTransaction, Tran
 import migrationSql from '../../supabase/migrations/20261127_recurring_transactions.sql?raw'
 import { sumRM } from '../lib/money'
 import { toast } from 'sonner'
+import MoneyInput from '../components/MoneyInput'
 
 // Positive RM amount with at most 2 decimal places
 const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/
@@ -150,7 +151,7 @@ function RecurringForm({ categories, rules, initial, onSubmit, onCancel }: FormP
     const clean = amount.trim().replace(/,/g, '')
     if (!description.trim()) return setMessage({ ok: false, text: 'Add a description, e.g. Unifi.' })
     if (!AMOUNT_PATTERN.test(clean) || Number(clean) <= 0) {
-      return setMessage({ ok: false, text: 'Enter an amount above RM 0 with at most 2 decimal places.' })
+      return setMessage({ ok: false, text: 'Enter an amount above RM 0.' })
     }
     setBusy(true)
     const error = await onSubmit({
@@ -204,7 +205,7 @@ function RecurringForm({ categories, rules, initial, onSubmit, onCancel }: FormP
           />
         </Field>
         <Field label="Amount (RM)" hint={!autoAdd ? 'A typical amount; you can change it each month.' : undefined}>
-          <Input inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          <MoneyInput value={amount} onChange={setAmount} required />
         </Field>
         <Field label="Category" hint={chosenCategory === null && autoCategory ? '✨ Picked from your rules' : undefined}>
           <NativeSelect className="w-full" value={categoryId} onChange={(e) => setChosenCategory(e.target.value)}>
