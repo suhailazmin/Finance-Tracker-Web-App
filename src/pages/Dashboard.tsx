@@ -19,6 +19,7 @@ import DashboardHero from '../components/DashboardHero'
 import DueRecurring from '../components/DueRecurring'
 import EmptyState from '../components/EmptyState'
 import ForecastCard from '../components/ForecastCard'
+import GettingStarted from '../components/GettingStarted'
 import PrioritiesCard from '../components/PrioritiesCard'
 import { ErrorAlert } from '../components/Feedback'
 import GoalsSummary from '../components/GoalsSummary'
@@ -93,7 +94,7 @@ export default function Dashboard() {
       {/* Surplus card + four stat tiles */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <DashboardHero month={month} surplus={surplus} income={income} />
+          <DashboardHero month={month} surplus={surplus} income={income} expenses={expenses} current={isCurrentMonth(month, today)} />
         </div>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-7">
           <StatTile
@@ -113,6 +114,7 @@ export default function Dashboard() {
           />
           <StatTile
             label="Kept from income"
+            info="kept"
             className="hidden sm:flex"
             value={rate === null ? '—' : `${rate}%`}
             icon={Percent}
@@ -130,8 +132,11 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* this month: what to do next, then where the month is heading */}
-      {showForecast && (
+      {/* new accounts: what to set up first; it disappears once everything's done */}
+      <GettingStarted />
+
+      {/* this month: what to do next, then where the month is heading (once there's something to go on) */}
+      {showForecast && !empty && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <PrioritiesCard
             className="lg:col-span-5"

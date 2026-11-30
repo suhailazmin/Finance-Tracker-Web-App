@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { endOfMonth, format } from 'date-fns'
 import { CircleHelp, Info, Telescope, TrendingDown, TrendingUp, TriangleAlert, Wallet } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import InfoTip from './InfoTip'
 import SectionCard from './SectionCard'
 import { chartColors } from '../lib/chartTheme'
 import { formatRM } from '../lib/format'
@@ -34,7 +35,11 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
   return (
     <SectionCard
       id="forecast"
-      title="Month-end forecast"
+      title={
+        <>
+          Month-end forecast <InfoTip term="forecast" className="-my-1" />
+        </>
+      }
       description={`Based on what you recorded from 1–${daysElapsed} ${monthShort}${upcoming.length ? ' and recurring payments still to come' : ''}`}
       icon={Telescope}
       tone="orange"
@@ -144,7 +149,7 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
       )}
 
       <details className="group mt-3 text-sm">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 font-semibold text-primary [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 py-2 font-semibold text-primary [&::-webkit-details-marker]:hidden">
           <CircleHelp className="size-4" aria-hidden="true" />
           How this is worked out
         </summary>

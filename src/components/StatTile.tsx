@@ -2,6 +2,8 @@ import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, ChevronRight, Minus } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import InfoTip from './InfoTip'
+import type { GlossaryTerm } from '../lib/glossary'
 import { Card } from '@/components/ui/card'
 
 export type Delta = {
@@ -24,10 +26,12 @@ type Props = {
   detail?: string
   // makes the whole tile a link, e.g. to the page with the details
   to?: string
+  // a "?" next to the label that explains it (not for linked tiles: a button can't sit inside a link)
+  info?: GlossaryTerm
   className?: string
 }
 
-export default function StatTile({ label, value, icon: Icon, keyColor, delta, detail, to, className }: Props) {
+export default function StatTile({ label, value, icon: Icon, keyColor, delta, detail, to, className, info }: Props) {
   const Arrow = delta?.direction === 'up' ? ArrowUp : delta?.direction === 'down' ? ArrowDown : Minus
   const tone =
     !delta || delta.direction === 'flat' || delta.good === undefined
@@ -45,7 +49,10 @@ export default function StatTile({ label, value, icon: Icon, keyColor, delta, de
         >
           <Icon className="size-[18px]" aria-hidden="true" />
         </span>
-        <p className="text-sm leading-tight font-semibold text-muted-foreground">{label}</p>
+        <p className="text-sm leading-tight font-semibold text-muted-foreground">
+          {label}
+          {info && !to && <InfoTip term={info} className="-my-1 ml-0.5" />}
+        </p>
         {to && <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
       </div>
       <div>

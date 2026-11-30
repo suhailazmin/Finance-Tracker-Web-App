@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, CircleAlert, CircleCheck, ListChecks, TriangleAlert, type LucideIcon } from 'lucide-react'
+import InfoTip from './InfoTip'
 import SectionCard from './SectionCard'
 import { Button } from '@/components/ui/button'
 import { statusStyle } from '../lib/budget'
@@ -20,7 +21,13 @@ export default function PrioritiesCard({ priorities, className }: { priorities: 
   const hidden = priorities.length - shown.length
 
   return (
-    <SectionCard title="Your priorities" description="What needs your attention this month" icon={ListChecks} className={className}>
+    <SectionCard
+      title={
+        <>
+          Your priorities <InfoTip term="priorities" className="-my-1" />
+        </>
+      }
+      description="What needs your attention this month" icon={ListChecks} className={className}>
       {priorities.length === 0 ? (
         <p className="flex items-center gap-2 text-sm">
           <CircleCheck className="size-5 shrink-0" style={{ color: statusStyle.good.color }} aria-hidden="true" />
@@ -45,7 +52,7 @@ export default function PrioritiesCard({ priorities, className }: { priorities: 
 function PriorityRow({ priority }: { priority: Priority }) {
   const look = LOOK[priority.tone]
   const Icon = look.icon
-  const actionClass = 'mt-1 inline-flex items-center gap-0.5 text-xs font-bold text-primary hover:underline'
+  const actionClass = 'relative mt-1 inline-flex items-center gap-0.5 text-xs font-bold text-primary hover:underline after:absolute after:-inset-x-2 after:-inset-y-3'
   return (
     <li className="flex items-start gap-3 py-3">
       <Icon className="mt-0.5 size-5 shrink-0" style={{ color: look.color }} aria-hidden="true" />
