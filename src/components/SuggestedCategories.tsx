@@ -57,10 +57,17 @@ export default function SuggestedCategories({ categories, rules }: { categories:
   async function addChosen() {
     setBusy(true)
     setError('')
-    const { data, error: addError } = await supabase
-      .from('categories')
-      .insert(chosen.map((d) => ({ name: d.name, type: d.type, color: d.color })))
-      .select('id, name, type')
+    const rows = chosen.map((d) => ({ name: d.name, type: d.type, color: d.color, kind: d.kind ?? 'normal' }))
+    let { data, error: addError } = await supabase.from('categories').insert(rows).select('id, name, type')
+    let kindsNote = ''
+    if (addError && /\bkind\b/i.test(addError.message ?? '')) {
+      // the kind column isn't there yet: add them anyway, counted as normal for now
+      ;({ data, error: addError } = await supabase
+        .from('categories')
+        .insert(rows.map(({ kind: _kind, ...rest }) => rest))
+        .select('id, name, type'))
+      if (chosen.some((d) => d.kind)) kindsNote = ' Run the category-kinds database update so transfers and refunds stop counting as spending and income.'
+    }
     if (addError) {
       setBusy(false)
       return setError(friendlyError(addError))
@@ -78,7 +85,7 @@ export default function SuggestedCategories({ categories, rules }: { categories:
       rulesNote = rulesError ? ' Their auto-categorize keywords couldn’t be added.' : ` Added ${newRules.length} auto-categorize keywords too.`
     }
     setBusy(false)
-    toast.success(`Added ${added.length} categor${added.length === 1 ? 'y' : 'ies'}`, { description: rulesNote.trim() || undefined })
+    toast.success(`Added ${added.length} categor${added.length === 1 ? 'y' : 'ies'}`, { description: (rulesNote + kindsNote).trim() || undefined })
     setUnticked(new Set())
     await refreshAll()
   }

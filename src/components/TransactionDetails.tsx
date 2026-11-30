@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { formatRM } from '../lib/format'
 import { sourceText } from '../lib/sourceText'
+import { amountLook, kindsOf } from '../lib/totals'
 import type { Category, Transaction } from '../lib/types'
 
 type Props = {
@@ -23,6 +24,8 @@ type Props = {
 // Everything about one transaction: a bottom sheet on phones, a centred dialog on larger screens
 export default function TransactionDetails({ transaction: t, category, merchant, onOpenChange, onEdit, onDelete }: Props) {
   const pending = t?.source === 'pending'
+  // the category decides whether it counts as a transfer or refund
+  const look = t ? amountLook(t, category ? kindsOf([category]) : new Map()) : null
   return (
     <DialogPrimitive.Root open={t !== null} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -34,7 +37,7 @@ export default function TransactionDetails({ transaction: t, category, merchant,
             'sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-6 sm:data-open:zoom-in-95 sm:data-open:slide-in-from-bottom-0'
           )}
         >
-          {t && (
+          {t && look && (
             <>
               {/* grab handle, phones only */}
               <div className="mx-auto -mt-1 mb-4 h-1.5 w-10 rounded-full bg-muted sm:hidden" aria-hidden="true" />
@@ -53,13 +56,13 @@ export default function TransactionDetails({ transaction: t, category, merchant,
                 </DialogPrimitive.Close>
               </div>
 
-              <p className={cn('mt-4 text-3xl font-extrabold tracking-tight', t.type === 'income' ? 'text-primary' : 'text-foreground')}>
-                {t.type === 'income' ? '+' : '−'}
+              <p className={cn('mt-4 text-3xl font-extrabold tracking-tight', look.className)}>
+                {look.sign}
                 {formatRM(t.amount)}
               </p>
 
               <dl className="mt-4 divide-y divide-border/70 rounded-xl bg-muted/50 px-4 text-sm">
-                <Row label="Type">{t.type === 'income' ? 'Income' : 'Expense'}</Row>
+                <Row label="Type">{look.label}</Row>
                 <Row label="Category">{category?.name ?? 'Uncategorized'}</Row>
                 <Row label="Date">{format(parseISO(t.date), 'd MMM yyyy')}</Row>
                 <Row label="Source">{sourceText(t.source)}</Row>

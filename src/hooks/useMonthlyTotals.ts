@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase'
 import { beginLoad, useRefreshVersion } from '../lib/refresh'
 import { addRM } from '../lib/money'
 import { friendlyError } from '../lib/errors'
+import { flowOf, type Kinds } from '../lib/totals'
+import type { CategoryKind, TransactionType } from '../lib/types'
 
 export type MonthTotal = {
   month: string // yyyy-MM
@@ -12,6 +14,7 @@ export type MonthTotal = {
 }
 
 type Result = { key: string; totals: MonthTotal[]; error: string }
+type Row = { date: string; amount: number | string; type: TransactionType; category_id: string | null; categories: { kind?: CategoryKind } | null }
 
 // Income and expense totals for the `count` months ending with `month` (oldest first)
 export function useMonthlyTotals(month: Date, count = 6) {
@@ -28,7 +31,9 @@ export function useMonthlyTotals(month: Date, count = 6) {
     const done = beginLoad()
     supabase
       .from('transactions')
-      .select('date, amount, type')
+      // with each row's category, so transfers and refunds count the same as everywhere else;
+      // categories(*) rather than (kind) so this still works before the kind column exists
+      .select('date, amount, type, category_id, categories(*)')
       .gte('date', from)
       .lte('date', to)
       .then(({ data, error }) => {
@@ -40,11 +45,16 @@ export function useMonthlyTotals(month: Date, count = 6) {
           expenses: 0,
         }))
         const byMonth = new Map(totals.map((t) => [t.month, t]))
-        for (const row of data ?? []) {
+        for (const row of (data ?? []) as unknown as Row[]) {
           const bucket = byMonth.get(String(row.date).slice(0, 7))
           if (!bucket) continue
-          if (row.type === 'income') bucket.income = addRM(bucket.income, Number(row.amount))
-          else bucket.expenses = addRM(bucket.expenses, Number(row.amount))
+          const kinds: Kinds = new Map(row.category_id ? [[row.category_id, row.categories?.kind ?? 'normal']] : [])
+          const flow = flowOf(row, kinds)
+          const amount = Number(row.amount)
+          if (flow === 'income') bucket.income = addRM(bucket.income, amount)
+          else if (flow === 'spending') bucket.expenses = addRM(bucket.expenses, amount)
+          else if (flow === 'refund') bucket.expenses = addRM(bucket.expenses, -amount)
+          // transfers in and out count as neither
         }
         setResult({ key, totals, error: friendlyError(error) })
       })

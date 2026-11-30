@@ -7,6 +7,7 @@ import TransactionForm from './TransactionForm'
 import { Button } from '@/components/ui/button'
 import { findRule } from '../lib/categorize'
 import { formatRM } from '../lib/format'
+import { amountLook, kindsOf } from '../lib/totals'
 import type { Category, CategoryRule, Transaction, TransactionInput } from '../lib/types'
 
 type Props = {
@@ -24,11 +25,12 @@ export default function TransactionList({ transactions, categories, rules, onUpd
   const [editingId, setEditingId] = useState<string | null>(null)
   const [detailsId, setDetailsId] = useState<string | null>(null)
   const categoryById = new Map(categories.map((c) => [c.id, c]))
+  const kinds = kindsOf(categories)
   const categoryOf = (t: Transaction) => (t.category_id ? categoryById.get(t.category_id) : undefined)
 
   // the Undo toast says exactly which one went: Deleted “Grab ride” · −RM 15.30 · Transport · 25 Nov 2026
   function remove(t: Transaction) {
-    const detail = `${t.type === 'income' ? '+' : '−'}${formatRM(t.amount)} · ${categoryOf(t)?.name ?? 'Uncategorized'} · ${format(parseISO(t.date), 'd MMM yyyy')}`
+    const detail = `${amountLook(t, kinds).sign}${formatRM(t.amount)} · ${categoryOf(t)?.name ?? 'Uncategorized'} · ${format(parseISO(t.date), 'd MMM yyyy')}`
     return onRemove(t.id, detail, `Deleted “${t.description}”`)
   }
 
@@ -67,6 +69,7 @@ export default function TransactionList({ transactions, categories, rules, onUpd
             <ul className="divide-y divide-border/70">
               {items.map((t) => {
                 const category = t.category_id ? categoryById.get(t.category_id) : undefined
+                const look = amountLook(t, kinds)
                 return editingId === t.id ? (
                   <li key={t.id} className="p-5">
                     <TransactionForm
@@ -107,8 +110,8 @@ export default function TransactionList({ transactions, categories, rules, onUpd
                           )}
                         </p>
                       </div>
-                      <p className={`text-sm font-extrabold whitespace-nowrap ${t.type === 'income' ? 'text-primary' : 'text-foreground'}`}>
-                        {t.type === 'income' ? '+' : '−'}
+                      <p className={`text-sm font-extrabold whitespace-nowrap ${look.className}`} title={look.label}>
+                        {look.sign}
                         {formatRM(t.amount)}
                       </p>
                     </button>

@@ -1,4 +1,4 @@
-import type { Category, TransactionType } from './types'
+import type { Category, CategoryKind, TransactionType } from './types'
 
 // Monetra's recommended categories. New accounts start with these (supabase/schema.sql seeds the
 // same list, and a test keeps the two in step); existing accounts are offered the missing ones on
@@ -9,6 +9,7 @@ export type DefaultCategory = {
   type: TransactionType
   color: string
   hint: string // what belongs in it
+  kind?: CategoryKind // transfers and refunds don't count as plain spending or income (src/lib/totals.ts)
   aliases?: string[] // older default names that already cover it ("Food" for Food & Drinks)
   // auto-categorize keywords added with it; priority 10 beats a general keyword (AEON CREDIT vs AEON)
   keywords?: (string | [string, number])[]
@@ -49,8 +50,31 @@ export const DEFAULT_CATEGORIES: DefaultCategory[] = [
   { name: 'Travel', type: 'expense', color: '#16a34a', hint: 'Hotels, flights, holidays, travel activities', keywords: ['AIRASIA', 'AGODA', 'BOOKING.COM', 'MALAYSIA AIRLINES', 'KLOOK', 'HOTEL'] },
   { name: 'Insurance', type: 'expense', color: '#059669', hint: 'Medical, life, vehicle and other insurance', keywords: ['PRUDENTIAL', 'AIA', 'GREAT EASTERN', 'ALLIANZ', 'ETIQA', 'TAKAFUL'] },
   { name: 'Gifts & Donations', type: 'expense', color: '#ea580c', hint: 'Gifts, charity, contributions', keywords: ['ZAKAT', 'DERMA'] },
-  { name: 'Debt & Loan Payments', type: 'expense', color: '#64748b', hint: 'Car loan, personal loan, credit card payments', keywords: ['PTPTN', ['AEON CREDIT', 10], 'LOAN'] },
-  { name: 'Savings & Investments', type: 'expense', color: '#059669', hint: 'Savings contributions, investments', keywords: ['ASB', 'TABUNG HAJI', 'STASHAWAY'] },
+  { name: 'Debt & Loan Payments', type: 'expense', color: '#64748b', hint: 'Car loan, personal loan, PTPTN', keywords: ['PTPTN', ['AEON CREDIT', 10], 'LOAN'] },
+  {
+    name: 'Savings & Investments',
+    type: 'expense',
+    color: '#059669',
+    hint: 'Money put into savings or investments. Not counted as spending',
+    kind: 'transfer',
+    keywords: ['ASB', 'TABUNG HAJI', 'STASHAWAY'],
+  },
+  {
+    name: 'Credit Card Payment',
+    type: 'expense',
+    color: '#7c3aed',
+    hint: 'Paying your card bill. Not counted again if you record the card’s purchases',
+    kind: 'transfer',
+    keywords: ['CREDIT CARD', 'CARD PAYMENT', 'CC PAYMENT'],
+  },
+  {
+    name: 'Own Account Transfer',
+    type: 'expense',
+    color: '#0891b2',
+    hint: 'Moving money to another of your own accounts. Not spending',
+    kind: 'transfer',
+    keywords: ['OWN ACCOUNT', 'OWN ACC'],
+  },
   { name: 'Other Expenses', type: 'expense', color: '#64748b', hint: 'Expenses that don’t fit elsewhere', aliases: ['Others'] },
 
   // ---------- income ----------
@@ -60,7 +84,8 @@ export const DEFAULT_CATEGORIES: DefaultCategory[] = [
   { name: 'Bonus & Rewards', type: 'income', color: '#ca8a04', hint: 'Bonus, incentives, cashback rewards', keywords: ['BONUS', 'CASHBACK'] },
   { name: 'Investment Returns', type: 'income', color: '#16a34a', hint: 'Dividends, interest, investment profits', keywords: ['DIVIDEND', 'HIBAH'] },
   { name: 'Allowance', type: 'income', color: '#7c3aed', hint: 'Family allowance, study allowance', keywords: ['ALLOWANCE', 'ELAUN'] },
-  { name: 'Refund', type: 'income', color: '#db2777', hint: 'Shopping refunds, returned payments', keywords: ['REFUND'] },
+  { name: 'Refund', type: 'income', color: '#db2777', hint: 'Money back on purchases. Lowers your spending', kind: 'refund', keywords: ['REFUND'] },
+  { name: 'Transfer from Savings', type: 'income', color: '#0891b2', hint: 'Money moved in from your own savings or accounts. Not income', kind: 'transfer' },
   { name: 'Other Income', type: 'income', color: '#64748b', hint: 'Gifts, one-off income, miscellaneous' },
 ]
 

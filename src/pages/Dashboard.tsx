@@ -44,6 +44,7 @@ import { buildPriorities } from '../lib/priorities'
 import { dueToConfirm } from '../lib/recurring'
 import { formatRM } from '../lib/format'
 import { sumRM } from '../lib/money'
+import { forTotals, kindsOf, totalsOf } from '../lib/totals'
 
 // The chart library is the heaviest part of the dashboard, so the charts load just after
 // the page appears (the surplus and tiles show first)
@@ -63,9 +64,12 @@ export default function Dashboard() {
   const [today] = useState(() => new Date())
   const showForecast = isCurrentMonth(month, today) && !loading
 
-  const income = sumRM(transactions.filter((t) => t.type === 'income').map((t) => t.amount))
-  const expenses = sumRM(transactions.filter((t) => t.type === 'expense').map((t) => t.amount))
-  const surplus = sumRM([income, -expenses])
+  // transfers between your own accounts aren't spending or income, and refunds lower spending
+  // (src/lib/totals.ts); lists still show every transaction as it is
+  const kinds = kindsOf(categories)
+  const counted = forTotals(transactions, kinds)
+  const countedRecurring = recurring.filter((r) => !r.category_id || kinds.get(r.category_id) !== 'transfer')
+  const { income, expenses, surplus, refunds, transfersOut } = totalsOf(transactions, kinds)
   const previous = totals.at(-2)
   const previousName = format(addMonths(month, -1), 'MMMM')
   const monthName = format(month, 'MMMM yyyy')
@@ -105,6 +109,7 @@ export default function Dashboard() {
             icon={ArrowUpRight}
             keyColor={chartColors.expenses}
             delta={previous ? change(expenses, previous.expenses, previousName, false) : undefined}
+            detail={[refunds > 0 && `After ${formatRM(refunds)} of refunds`, transfersOut > 0 && `${formatRM(transfersOut)} of transfers not counted`].filter(Boolean).join(' · ') || undefined}
           />
           <StatTile
             label="Kept from income"
@@ -133,8 +138,8 @@ export default function Dashboard() {
             priorities={buildPriorities({
               today,
               income,
-              transactions,
-              recurring,
+              transactions: counted,
+              recurring: countedRecurring,
               budgets,
               categories,
               goals,
@@ -142,7 +147,7 @@ export default function Dashboard() {
             })}
           />
           <ForecastCard
-            forecast={forecastMonth(transactions, recurring, today)}
+            forecast={forecastMonth(counted, countedRecurring, today)}
             month={month}
             income={income}
             previousExpenses={previous?.expenses}
@@ -174,7 +179,7 @@ export default function Dashboard() {
           {/* past months: no forecast, so show how each budget ended up */}
           {!showForecast && budgets.length > 0 && (
             <SectionCard title="Budgets" description="Closest to their limit first" icon={Target}>
-              <BudgetSummary budgets={budgets} categories={categories} transactions={transactions} pace={monthProgress(month)} />
+              <BudgetSummary budgets={budgets} categories={categories} transactions={counted} pace={monthProgress(month)} />
             </SectionCard>
           )}
 
@@ -199,7 +204,7 @@ export default function Dashboard() {
               tone="orange"
               className="lg:col-span-5"
             >
-              <CategoryBreakdown transactions={transactions} categories={categories} month={month} />
+              <CategoryBreakdown transactions={counted} categories={categories} month={month} />
             </SectionCard>
           </div>
 
@@ -217,7 +222,7 @@ export default function Dashboard() {
             </div>
             <SectionCard title="Daily spending" description={`How much you spent each day in ${format(month, 'MMMM')}`} icon={CalendarDays} tone="orange">
               <Suspense fallback={chartPlaceholder}>
-                <DailySpendingChart transactions={transactions} month={month} />
+                <DailySpendingChart transactions={counted} month={month} />
               </Suspense>
             </SectionCard>
           </MoreInsights>
@@ -227,7 +232,7 @@ export default function Dashboard() {
       {empty && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <SectionCard title="Budgets" description="Closest to their limit first" icon={Target}>
-            <BudgetSummary budgets={budgets} categories={categories} transactions={transactions} pace={monthProgress(month)} />
+            <BudgetSummary budgets={budgets} categories={categories} transactions={counted} pace={monthProgress(month)} />
           </SectionCard>
           <SectionCard title="Savings goals" description="Unfinished goals first" icon={PiggyBank}>
             <GoalsSummary goals={goals} />

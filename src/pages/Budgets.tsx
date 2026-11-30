@@ -14,6 +14,7 @@ import { useCategories } from '../hooks/useCategories'
 import { useRecurring } from '../hooks/useRecurring'
 import { useTransactions } from '../hooks/useTransactions'
 import { monthProgress, spentByCategory } from '../lib/budget'
+import { forTotals, kindsOf } from '../lib/totals'
 import { forecastMonth, isCurrentMonth } from '../lib/forecast'
 import { formatRM } from '../lib/format'
 import type { Budget, Category } from '../lib/types'
@@ -28,9 +29,13 @@ export default function Budgets() {
   const [month, setMonth] = useState(() => startOfMonth(new Date()))
   const [copyMessage, setCopyMessage] = useState('')
   const { categories } = useCategories()
-  const { transactions } = useTransactions(month)
-  const { items: recurring } = useRecurring()
+  const { transactions: monthTransactions } = useTransactions(month)
+  const { items: allRecurring } = useRecurring()
   const [today] = useState(() => new Date())
+  // transfers aren't spending and can't have a budget; refunds lower spending (src/lib/totals.ts)
+  const kinds = kindsOf(categories)
+  const transactions = forTotals(monthTransactions, kinds)
+  const recurring = allRecurring.filter((r) => !r.category_id || kinds.get(r.category_id) !== 'transfer')
   // month-end forecast per category, only for the month we're in
   const projectedFor = (categoryId: string) =>
     isCurrentMonth(month, today) ? forecastMonth(transactions, recurring, today, categoryId).projected : undefined
@@ -38,7 +43,7 @@ export default function Budgets() {
 
   const spentIn = spentByCategory(transactions)
   const budgetByCategory = new Map(budgets.map((b) => [b.category_id, b]))
-  const expenseCategories = categories.filter((c) => c.type === 'expense')
+  const expenseCategories = categories.filter((c) => c.type === 'expense' && c.kind !== 'transfer')
   // budgeted categories first, so the limits are easy to scan
   const sorted = [...expenseCategories].sort(
     (a, b) => Number(budgetByCategory.has(b.id)) - Number(budgetByCategory.has(a.id))

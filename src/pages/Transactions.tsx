@@ -22,7 +22,7 @@ import { useTransactions } from '../hooks/useTransactions'
 import { chartColors } from '../lib/chartTheme'
 import { formatRM, surplusLabel } from '../lib/format'
 import type { TransactionInput, TransactionType } from '../lib/types'
-import { sumRM } from '../lib/money'
+import { kindsOf, totalsOf } from '../lib/totals'
 import { friendlyError } from '../lib/errors'
 import { amountFromQuery } from '../lib/search'
 
@@ -110,9 +110,8 @@ export default function Transactions() {
   const view = searching ? search : monthView
   const { transactions, loading, error } = view
 
-  const income = sumRM(transactions.filter((t) => t.type === 'income').map((t) => t.amount))
-  const expenses = sumRM(transactions.filter((t) => t.type === 'expense').map((t) => t.amount))
-  const surplus = sumRM([income, -expenses])
+  // transfers aren't income or spending; refunds lower spending (src/lib/totals.ts)
+  const { income, expenses, surplus } = totalsOf(transactions, kindsOf(categories))
   const partial = searching && search.count > transactions.length
 
   async function handleAdd(input: TransactionInput) {

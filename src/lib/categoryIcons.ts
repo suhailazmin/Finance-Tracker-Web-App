@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Banknote,
   BriefcaseBusiness,
   Car,
@@ -32,6 +33,7 @@ import {
 const rules: [RegExp, LucideIcon][] = [
   [/^others?\b|miscellan/i, Ellipsis],
   [/debt|loan|credit|instal/i, CreditCard],
+  [/transfer|own account/i, ArrowLeftRight],
   [/insur|takaful/i, ShieldCheck],
   [/saving/i, PiggyBank],
   [/refund|reimburs|returned/i, RotateCcw],

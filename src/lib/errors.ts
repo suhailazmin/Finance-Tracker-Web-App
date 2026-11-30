@@ -7,6 +7,11 @@ type ErrorLike = { message?: string; code?: string } | string | null | undefined
 
 const RULES: { test: (message: string, code: string) => boolean; text: string }[] = [
   {
+    // the categories.kind column (transfer / refund) hasn't been added to this database yet
+    test: (m) => /\bkind\b/i.test(m) && /column|schema cache/i.test(m),
+    text: 'Counting a category as a transfer or refund needs a one-time database update: run supabase/migrations/20261201_category_kinds.sql in the Supabase SQL Editor.',
+  },
+  {
     test: (m) => m.startsWith(OFFLINE_NAME) || /failed to fetch|load failed|networkerror|network request failed/i.test(m),
     text: 'You’re offline or the connection dropped. Check your internet and try again.',
   },

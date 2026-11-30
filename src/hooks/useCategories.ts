@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { beginLoad, useRefreshVersion } from '../lib/refresh'
-import type { Category, TransactionType } from '../lib/types'
+import type { Category, CategoryKind, TransactionType } from '../lib/types'
 import { friendlyError } from '../lib/errors'
 
-export type CategoryInput = { name: string; type: TransactionType; color: string }
+// kind is only sent when it isn't 'normal', so adding categories keeps working before the
+// kind column exists (supabase/migrations/20261201_category_kinds.sql)
+export type CategoryInput = { name: string; type: TransactionType; color: string; kind?: CategoryKind }
 
 // What deleting a category would affect
 export type CategoryUsage = { transactions: number; budgets: number; rules: number }
@@ -28,7 +30,7 @@ export function useCategories() {
     const done = beginLoad()
     supabase
       .from('categories')
-      .select('id, name, type, color')
+      .select('*') // includes kind once the column exists
       .order('name')
       .then(({ data, error }) => {
         done()
@@ -46,13 +48,14 @@ export function useCategories() {
   const refresh = () => setVersion((v) => v + 1)
 
   async function add(input: CategoryInput) {
-    const { error } = await supabase.from('categories').insert(input)
+    const { kind, ...rest } = input
+    const { error } = await supabase.from('categories').insert(kind && kind !== 'normal' ? input : rest)
     if (!error) refresh()
     return error ? friendly(error.message, input.name) : undefined
   }
 
   // The type (income/expense) is fixed after creation: existing transactions depend on it
-  async function update(id: string, input: Pick<CategoryInput, 'name' | 'color'>) {
+  async function update(id: string, input: Pick<CategoryInput, 'name' | 'color' | 'kind'>) {
     const { error } = await supabase.from('categories').update(input).eq('id', id)
     if (!error) refresh()
     return error ? friendly(error.message, input.name) : undefined

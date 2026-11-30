@@ -16,7 +16,7 @@ export default function CategoryBreakdown({ transactions, categories, month }: P
   const categoryById = new Map(categories.map((c) => [c.id, c]))
   const totals = new Map<string, number>()
   for (const t of transactions) {
-    if (t.type !== 'expense') continue
+    if (t.type !== 'expense' || t.amount <= 0) continue // refunds (negative) aren't a category's spending
     const key = t.category_id ?? ''
     totals.set(key, addRM(totals.get(key) ?? 0, t.amount))
   }

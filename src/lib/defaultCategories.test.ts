@@ -23,12 +23,15 @@ describe('missingDefaults', () => {
       'Gifts & Donations',
       'Debt & Loan Payments',
       'Savings & Investments',
+      'Credit Card Payment',
+      'Own Account Transfer',
       'Freelance & Side Income',
       'Business Income',
       'Bonus & Rewards',
       'Investment Returns',
       'Allowance',
       'Refund',
+      'Transfer from Savings',
     ])
   })
 
@@ -44,9 +47,18 @@ describe('missingDefaults', () => {
 })
 
 describe('the recommended list', () => {
-  it('has 15 expense and 8 income categories with unique names', () => {
-    expect(DEFAULT_CATEGORIES.filter((d) => d.type === 'expense')).toHaveLength(15)
-    expect(DEFAULT_CATEGORIES.filter((d) => d.type === 'income')).toHaveLength(8)
+  it('marks savings, card bills and own-account moves as transfers, and refunds as refunds', () => {
+    const kind = (name: string) => DEFAULT_CATEGORIES.find((d) => d.name === name)?.kind ?? 'normal'
+    expect(['Savings & Investments', 'Credit Card Payment', 'Own Account Transfer', 'Transfer from Savings'].map(kind)).toEqual(['transfer', 'transfer', 'transfer', 'transfer'])
+    expect(kind('Refund')).toBe('refund')
+    expect(kind('Debt & Loan Payments')).toBe('normal') // loan repayments are still money spent
+    // refunds only make sense on the income side
+    expect(DEFAULT_CATEGORIES.filter((d) => d.kind === 'refund').every((d) => d.type === 'income')).toBe(true)
+  })
+
+  it('has 17 expense and 9 income categories with unique names', () => {
+    expect(DEFAULT_CATEGORIES.filter((d) => d.type === 'expense')).toHaveLength(17)
+    expect(DEFAULT_CATEGORIES.filter((d) => d.type === 'income')).toHaveLength(9)
     expect(new Set(DEFAULT_CATEGORIES.map((d) => d.name)).size).toBe(DEFAULT_CATEGORIES.length)
   })
 
@@ -81,7 +93,7 @@ describe('the recommended list', () => {
 describe('supabase/schema.sql', () => {
   it('seeds new accounts with exactly this list and its keywords', () => {
     for (const d of DEFAULT_CATEGORIES) {
-      expect(schema, d.name).toContain(`(new.id, '${d.name.replace(/'/g, "''")}', '${d.type}', '${d.color}')`)
+      expect(schema, d.name).toContain(`(new.id, '${d.name.replace(/'/g, "''")}', '${d.type}', '${d.color}', '${d.kind ?? 'normal'}')`)
       for (const k of keywordsOf(d)) expect(schema, k.keyword).toContain(`('${k.keyword}', '${d.name.replace(/'/g, "''")}', '${d.type}', ${k.priority})`)
     }
   })

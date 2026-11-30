@@ -13,7 +13,10 @@ import SegmentedControl from '../components/SegmentedControl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { categoryUsage, useCategories, type CategoryInput, type CategoryUsage } from '../hooks/useCategories'
-import type { Category, TransactionType } from '../lib/types'
+import type { Category, CategoryKind, TransactionType } from '../lib/types'
+import KindSelect from '../components/KindSelect'
+import { Badge } from '@/components/ui/badge'
+import { kindLabel } from '../lib/totals'
 import { toast } from 'sonner'
 import SuggestedCategories from '../components/SuggestedCategories'
 import { useCategoryRules } from '../hooks/useCategoryRules'
@@ -78,6 +81,7 @@ function AddCategoryForm({ categories, onAdd }: { categories: Category[]; onAdd:
   const [name, setName] = useState('')
   const [type, setType] = useState<TransactionType>('expense')
   const [color, setColor] = useState(CATEGORY_COLORS[4].value)
+  const [kind, setKind] = useState<CategoryKind>('normal')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -89,7 +93,7 @@ function AddCategoryForm({ categories, onAdd }: { categories: Category[]; onAdd:
       return setMessage({ ok: false, text: `You already have a category called “${clean}”.` })
     }
     setBusy(true)
-    const error = await onAdd({ name: clean, type, color })
+    const error = await onAdd({ name: clean, type, color, kind })
     setBusy(false)
     if (error) {
       setMessage({ ok: false, text: error })
@@ -108,7 +112,10 @@ function AddCategoryForm({ categories, onAdd }: { categories: Category[]; onAdd:
       <SegmentedControl
         label="Category type"
         value={type}
-        onChange={setType}
+        onChange={(t: TransactionType) => {
+          setType(t)
+          if (t === 'expense' && kind === 'refund') setKind('normal') // refunds are income-side only
+        }}
         options={[
           { value: 'expense', label: 'Expense', activeClassName: 'text-brand-orange-ink' },
           { value: 'income', label: 'Income', activeClassName: 'text-primary' },
@@ -117,6 +124,7 @@ function AddCategoryForm({ categories, onAdd }: { categories: Category[]; onAdd:
       <Field label="Name" hint="The icon is picked from the name, e.g. “Makan”, “Parking”, “Freelance”.">
         <Input placeholder="e.g. Parking" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required />
       </Field>
+      <KindSelect type={type} value={kind} onChange={setKind} />
       <div className="grid gap-1.5 text-sm">
         <span className="font-medium leading-none">Colour</span>
         <ColorPicker value={color} onChange={setColor} />
@@ -139,7 +147,7 @@ function AddCategoryForm({ categories, onAdd }: { categories: Category[]; onAdd:
 
 type RowProps = {
   category: Category
-  onSave: (input: { name: string; color: string }) => Promise<string | undefined>
+  onSave: (input: { name: string; color: string; kind?: CategoryKind }) => Promise<string | undefined>
   onRemove: () => Promise<string | undefined>
 }
 
@@ -147,15 +155,18 @@ function CategoryRow({ category, onSave, onRemove }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(category.name)
   const [color, setColor] = useState(category.color ?? CATEGORY_COLORS[12].value)
+  const [kind, setKind] = useState<CategoryKind>(category.kind ?? 'normal')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const badge = kindLabel(category.kind)
   const hint = categoryHint(category.name, category.type)
   const [usage, setUsage] = useState<CategoryUsage | null>(null)
 
   function startEditing() {
     setName(category.name)
     setColor(category.color ?? CATEGORY_COLORS[12].value)
+    setKind(category.kind ?? 'normal')
     setError('')
     setEditing(true)
   }
@@ -165,7 +176,7 @@ function CategoryRow({ category, onSave, onRemove }: RowProps) {
     const clean = name.trim().replace(/\s+/g, ' ')
     if (!clean) return setError('Give the category a name.')
     setBusy(true)
-    const message = await onSave({ name: clean, color })
+    const message = await onSave({ name: clean, color, ...(kind !== (category.kind ?? 'normal') ? { kind } : {}) })
     setBusy(false)
     if (message) return setError(message)
     setEditing(false)
@@ -194,6 +205,7 @@ function CategoryRow({ category, onSave, onRemove }: RowProps) {
             />
           </div>
           <ColorPicker value={color} onChange={setColor} />
+          <KindSelect type={category.type} value={kind} onChange={setKind} />
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" disabled={busy}>
               {busy ? 'Saving…' : 'Save'}
@@ -212,7 +224,14 @@ function CategoryRow({ category, onSave, onRemove }: RowProps) {
     <li className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/40">
       <CategoryIcon category={category} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-bold">{category.name}</p>
+        <p className="flex items-center gap-2 text-sm font-bold">
+          <span className="truncate">{category.name}</span>
+          {badge && (
+            <Badge variant="outline" className="shrink-0" title={badge === 'Transfer' ? 'Not counted as spending or income' : 'Lowers spending instead of counting as income'}>
+              {badge}
+            </Badge>
+          )}
+        </p>
         {hint && <p className="truncate text-xs text-muted-foreground">{hint}</p>}
       </div>
       <div className="flex">
