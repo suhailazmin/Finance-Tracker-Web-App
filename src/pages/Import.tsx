@@ -19,6 +19,7 @@ import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/compon
 import { cn } from '@/lib/utils'
 import { useCategories } from '../hooks/useCategories'
 import { useCategoryRules } from '../hooks/useCategoryRules'
+import { useAccounts } from '../hooks/useAccounts'
 import { findRule } from '../lib/categorize'
 import { formatRM } from '../lib/format'
 import { checkDuplicates, type DuplicateCheck, type Existing } from '../lib/importCheck'
@@ -66,6 +67,9 @@ export default function Import() {
   const { categories } = useCategories()
   const { rules } = useCategoryRules()
   const [source, setSource] = useState<Source>('generic')
+  // which of your accounts the statement belongs to (only asked once you have accounts)
+  const { active: accounts } = useAccounts()
+  const [accountId, setAccountId] = useState('')
   const [file, setFile] = useState<{ name: string; sheet: Sheet } | null>(null)
   const [mapping, setMapping] = useState<Mapping | null>(null)
   const [readError, setReadError] = useState('')
@@ -126,15 +130,29 @@ export default function Import() {
         <>
           <SectionCard title="1. Choose your statement" icon={Upload}>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-              <Field label="Which account is it from?">
-                <NativeSelect className="w-full" value={source} onChange={(e) => setSource(e.target.value as Source)}>
-                  {SOURCES.map((s) => (
-                    <NativeSelectOption key={s.value} value={s.value}>
-                      {s.label}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </Field>
+              <div className="space-y-4">
+                <Field label="Which bank or e-wallet is it from?">
+                  <NativeSelect className="w-full" value={source} onChange={(e) => setSource(e.target.value as Source)}>
+                    {SOURCES.map((s) => (
+                      <NativeSelectOption key={s.value} value={s.value}>
+                        {s.label}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </Field>
+                {accounts.length > 0 && (
+                  <Field label="Add to account" hint="Keeps that account’s balance up to date.">
+                    <NativeSelect className="w-full" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+                      <NativeSelectOption value="">No account</NativeSelectOption>
+                      {accounts.map((a) => (
+                        <NativeSelectOption key={a.id} value={a.id}>
+                          {a.name}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  </Field>
+                )}
+              </div>
 
               <label
                 onDragOver={(e) => {
@@ -188,6 +206,7 @@ export default function Import() {
                 sheet={file.sheet}
                 mapping={mapping}
                 source={source}
+                accountId={accountId || null}
                 categories={categories}
                 rules={rules}
                 onDone={setDone}
@@ -311,6 +330,7 @@ type ReviewProps = {
   sheet: Sheet
   mapping: Mapping
   source: Source
+  accountId: string | null
   categories: Category[]
   rules: CategoryRule[]
   onDone: (done: Done) => void
@@ -319,7 +339,7 @@ type ReviewProps = {
 const PAGE = 100
 const shortDate = (d: string) => format(parseISO(d), 'd MMM yyyy')
 
-function Review({ sheet, mapping, source, categories, rules, onDone }: ReviewProps) {
+function Review({ sheet, mapping, source, accountId, categories, rules, onDone }: ReviewProps) {
   const built = useMemo(() => buildRows(sheet, mapping), [sheet, mapping])
   // lines the user fixed by hand, added back in
   const [fixes, setFixes] = useState<ParsedRow[]>([])
@@ -446,6 +466,7 @@ function Review({ sheet, mapping, source, categories, rules, onDone }: ReviewPro
       category_id: v.categoryId || null,
       source,
       import_hash: v.row.hash,
+      ...(accountId ? { account_id: accountId } : {}),
     }))
     for (let i = 0; i < payload.length; i += 500) {
       // the unique (user_id, import_hash) constraint skips anything already imported

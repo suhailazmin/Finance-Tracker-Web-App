@@ -37,6 +37,14 @@ export const GLOSSARY = {
     title: 'Refunds',
     text: 'Money back on something you bought. It lowers your spending instead of counting as income.',
   },
+  netWorth: {
+    title: 'Net worth',
+    text: 'Everything in your accounts minus what you owe on credit cards. It only counts the accounts you’ve added here, from the balances you entered.',
+  },
+  openingBalance: {
+    title: 'Balance today',
+    text: 'What the account holds right now (or what you owe, for a credit card). Monetra adds the transactions you tag with this account from this date on, so check it against your bank app now and then.',
+  },
 } as const
 
 export type GlossaryTerm = keyof typeof GLOSSARY

@@ -7,7 +7,8 @@ import { dueOccurrences, monthKey, recurringHash } from '../lib/recurring'
 import type { RecurringInput, RecurringTransaction } from '../lib/types'
 import { friendlyError } from '../lib/errors'
 
-const COLUMNS = 'id, description, amount, type, category_id, day_of_month, start_month, last_month, auto_add, active'
+// every column, so account_id (and later columns) come through once their migrations have run
+const COLUMNS = '*'
 
 // The table is added by supabase/migrations/20261127_recurring_transactions.sql
 export const isMissingTable = (error: { code?: string; message?: string } | null) =>
@@ -96,6 +97,8 @@ export async function postOccurrence(item: RecurringTransaction, month: Date, da
       amount,
       type: item.type,
       category_id: item.category_id,
+      // only sent when set, so posting keeps working before the accounts migration
+      ...(item.account_id ? { account_id: item.account_id } : {}),
       source: 'recurring',
       import_hash: recurringHash(item.id, month),
     },

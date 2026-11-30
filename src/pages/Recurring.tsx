@@ -16,11 +16,12 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { cn } from '@/lib/utils'
 import { useCategories } from '../hooks/useCategories'
 import { useCategoryRules } from '../hooks/useCategoryRules'
+import { useAccounts } from '../hooks/useAccounts'
 import { useRecurring } from '../hooks/useRecurring'
 import { findRule } from '../lib/categorize'
 import { formatRM } from '../lib/format'
 import { monthKey, nextOccurrence, occurrenceIn, ordinal } from '../lib/recurring'
-import type { Category, CategoryRule, RecurringInput, RecurringTransaction, TransactionType } from '../lib/types'
+import type { Account, Category, CategoryRule, RecurringInput, RecurringTransaction, TransactionType } from '../lib/types'
 import migrationSql from '../../supabase/migrations/20261127_recurring_transactions.sql?raw'
 import { sumRM } from '../lib/money'
 import { kindsOf } from '../lib/totals'
@@ -34,6 +35,7 @@ export default function Recurring() {
   const { categories } = useCategories()
   const { rules } = useCategoryRules()
   const { items, loaded, error, missingTable, add, update, remove, setActive } = useRecurring()
+  const { active: activeAccounts } = useAccounts()
 
   // transfers (to savings, card bills) aren't spending or income, but they do use up the money
   const kinds = kindsOf(categories)
@@ -57,7 +59,7 @@ export default function Recurring() {
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <SectionCard title="New recurring item" icon={Plus} className="lg:sticky lg:top-24">
-            <RecurringForm categories={categories} rules={rules} onSubmit={add} />
+            <RecurringForm categories={categories} accounts={activeAccounts} rules={rules} onSubmit={add} />
           </SectionCard>
 
           <div className="space-y-4">
@@ -96,6 +98,7 @@ export default function Recurring() {
                       key={item.id}
                       item={item}
                       categories={categories}
+                      accounts={activeAccounts}
                       rules={rules}
                       onUpdate={(input) => update(item.id, input)}
                       onRemove={() => remove(item.id, item.description)}
@@ -129,13 +132,15 @@ function MiniStat({ label, value }: { label: string; value: string }) {
 
 type FormProps = {
   categories: Category[]
+  accounts?: Account[]
   rules: CategoryRule[]
   initial?: RecurringTransaction
   onSubmit: (input: RecurringInput) => Promise<string | undefined>
   onCancel?: () => void
 }
 
-function RecurringForm({ categories, rules, initial, onSubmit, onCancel }: FormProps) {
+function RecurringForm({ categories, accounts = [], rules, initial, onSubmit, onCancel }: FormProps) {
+  const [accountId, setAccountId] = useState(initial?.account_id ?? '')
   const [today] = useState(() => startOfDay(new Date()))
   const [type, setType] = useState<TransactionType>(initial?.type ?? 'expense')
   const [description, setDescription] = useState(initial?.description ?? '')
@@ -172,6 +177,8 @@ function RecurringForm({ categories, rules, initial, onSubmit, onCancel }: FormP
       day_of_month: day,
       auto_add: autoAdd,
       active: initial?.active ?? true,
+      // only sent when you have accounts, so saving works before the accounts migration
+      ...(accounts.length ? { account_id: accountId || null } : {}),
       start_month: initial?.start_month ?? monthKey(startThisMonth ? today : addMonths(startOfMonth(today), 1)),
     })
     setBusy(false)
@@ -227,6 +234,18 @@ function RecurringForm({ categories, rules, initial, onSubmit, onCancel }: FormP
             ))}
           </NativeSelect>
         </Field>
+        {accounts.length > 0 && (
+          <Field label={type === 'income' ? 'Into account' : 'Paid from'}>
+            <NativeSelect className="w-full" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+              <NativeSelectOption value="">No account</NativeSelectOption>
+              {accounts.map((a) => (
+                <NativeSelectOption key={a.id} value={a.id}>
+                  {a.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </Field>
+        )}
         <Field label="Day of the month" hint={day > 28 ? 'In shorter months it uses the last day.' : undefined}>
           <NativeSelect className="w-full" value={day} onChange={(e) => setDay(Number(e.target.value))}>
             {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
@@ -294,13 +313,14 @@ function RecurringForm({ categories, rules, initial, onSubmit, onCancel }: FormP
 type RowProps = {
   item: RecurringTransaction
   categories: Category[]
+  accounts: Account[]
   rules: CategoryRule[]
   onUpdate: (input: Partial<RecurringInput>) => Promise<string | undefined>
   onRemove: () => Promise<string | undefined>
   onToggle: () => Promise<string | undefined>
 }
 
-function RecurringRow({ item, categories, rules, onUpdate, onRemove, onToggle }: RowProps) {
+function RecurringRow({ item, categories, accounts, rules, onUpdate, onRemove, onToggle }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const category = categories.find((c) => c.id === item.category_id)
@@ -309,6 +329,7 @@ function RecurringRow({ item, categories, rules, onUpdate, onRemove, onToggle }:
     return (
       <li className="p-5">
         <RecurringForm
+          accounts={accounts}
           categories={categories}
           rules={rules}
           initial={item}

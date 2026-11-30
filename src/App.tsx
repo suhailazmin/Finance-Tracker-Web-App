@@ -7,6 +7,7 @@ import Layout from './components/Layout'
 // Each page is its own file, downloaded the first time it is opened, so launching only
 // loads the shell and the page you land on (charts, CSV tools etc. come with their pages)
 const Account = lazy(() => import('./pages/Account'))
+const Accounts = lazy(() => import('./pages/Accounts'))
 const Budgets = lazy(() => import('./pages/Budgets'))
 const Categories = lazy(() => import('./pages/Categories'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -35,6 +36,7 @@ function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/transactions" element={<Transactions />} />
           <Route path="/budgets" element={<Budgets />} />
+          <Route path="/accounts" element={<Accounts />} />
           <Route path="/goals" element={<Goals />} />
           <Route path="/import" element={<Import />} />
           <Route path="/recurring" element={<Recurring />} />

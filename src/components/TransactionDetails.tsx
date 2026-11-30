@@ -14,6 +14,7 @@ import type { Category, Transaction } from '../lib/types'
 type Props = {
   transaction: Transaction | null
   category?: Category
+  accountText?: string // "Maybank", or "Maybank → ASB" for a transfer
   // search link for "more from this merchant"
   merchant: { label: string; to: string }
   onOpenChange: (open: boolean) => void
@@ -22,7 +23,7 @@ type Props = {
 }
 
 // Everything about one transaction: a bottom sheet on phones, a centred dialog on larger screens
-export default function TransactionDetails({ transaction: t, category, merchant, onOpenChange, onEdit, onDelete }: Props) {
+export default function TransactionDetails({ transaction: t, category, accountText, merchant, onOpenChange, onEdit, onDelete }: Props) {
   const pending = t?.source === 'pending'
   // the category decides whether it counts as a transfer or refund
   const look = t ? amountLook(t, category ? kindsOf([category]) : new Map()) : null
@@ -63,7 +64,8 @@ export default function TransactionDetails({ transaction: t, category, merchant,
 
               <dl className="mt-4 divide-y divide-border/70 rounded-xl bg-muted/50 px-4 text-sm">
                 <Row label="Type">{look.label}</Row>
-                <Row label="Category">{category?.name ?? 'Uncategorized'}</Row>
+                <Row label="Category">{t.to_account_id ? 'Transfer between your accounts' : (category?.name ?? 'Uncategorized')}</Row>
+                {accountText && <Row label={t.to_account_id ? 'Moved' : 'Account'}>{accountText}</Row>}
                 <Row label="Date">{format(parseISO(t.date), 'd MMM yyyy')}</Row>
                 <Row label="Source">{sourceText(t.source)}</Row>
                 {t.created_at && <Row label="Added on">{format(parseISO(t.created_at), 'd MMM yyyy, h:mm a')}</Row>}

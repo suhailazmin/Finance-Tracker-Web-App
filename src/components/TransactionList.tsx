@@ -8,11 +8,12 @@ import { Button } from '@/components/ui/button'
 import { findRule } from '../lib/categorize'
 import { formatRM } from '../lib/format'
 import { amountLook, kindsOf } from '../lib/totals'
-import type { Category, CategoryRule, Transaction, TransactionInput } from '../lib/types'
+import type { Account, Category, CategoryRule, Transaction, TransactionInput } from '../lib/types'
 
 type Props = {
   transactions: Transaction[] // newest first
   categories: Category[]
+  accounts?: Account[]
   rules: CategoryRule[]
   onUpdate: (id: string, input: TransactionInput) => Promise<string | undefined>
   onRemove: (id: string, detail?: string, title?: string) => Promise<string | undefined>
@@ -21,11 +22,15 @@ type Props = {
 
 // Transactions grouped by day. Tap one for its details; edit inline; delete with Undo.
 // Used for the month view and for search results.
-export default function TransactionList({ transactions, categories, rules, onUpdate, onRemove, highlight }: Props) {
+export default function TransactionList({ transactions, categories, accounts = [], rules, onUpdate, onRemove, highlight }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [detailsId, setDetailsId] = useState<string | null>(null)
   const categoryById = new Map(categories.map((c) => [c.id, c]))
   const kinds = kindsOf(categories)
+  const accountName = (id: string | null | undefined) => (id ? accounts.find((a) => a.id === id)?.name : undefined)
+  // "Maybank → ASB" for a transfer, otherwise the account it's from
+  const accountText = (t: Transaction) =>
+    t.to_account_id ? `${accountName(t.account_id) ?? 'Account'} → ${accountName(t.to_account_id) ?? 'Account'}` : accountName(t.account_id)
   const categoryOf = (t: Transaction) => (t.category_id ? categoryById.get(t.category_id) : undefined)
 
   // the Undo toast says exactly which one went: Deleted “Grab ride” · −RM 15.30 · Transport · 25 Nov 2026
@@ -48,6 +53,7 @@ export default function TransactionList({ transactions, categories, rules, onUpd
       <TransactionDetails
         transaction={details}
         category={details ? categoryOf(details) : undefined}
+        accountText={details ? accountText(details) : undefined}
         merchant={{ label: `All “${merchantLabel}”`, to: `/transactions?q=${encodeURIComponent(merchantTerm)}&scope=all` }}
         onOpenChange={(open) => !open && setDetailsId(null)}
         onEdit={() => {
@@ -74,6 +80,7 @@ export default function TransactionList({ transactions, categories, rules, onUpd
                   <li key={t.id} className="p-5">
                     <TransactionForm
                       categories={categories}
+                      accounts={accounts.filter((a) => !a.archived || a.id === t.account_id)}
                       rules={rules}
                       initial={t}
                       onSubmit={async (input) => {
@@ -102,7 +109,8 @@ export default function TransactionList({ transactions, categories, rules, onUpd
                           {t.source === 'recurring' && (
                             <Repeat className="size-3 shrink-0 text-primary" aria-label="Recurring" />
                           )}
-                          {category?.name ?? 'Uncategorized'}
+                          {t.to_account_id ? 'Transfer' : (category?.name ?? 'Uncategorized')}
+                          {accountText(t) && <span className="truncate"> · {accountText(t)}</span>}
                           {t.source === 'pending' && (
                             <span className="ml-1 inline-flex items-center gap-1 font-semibold text-brand-orange-ink">
                               <CloudOff className="size-3 shrink-0" aria-hidden="true" /> Waiting to sync

@@ -24,9 +24,25 @@ export type Transaction = {
   category_id: string | null
   source: string // manual | maybank | cimb | tng | generic | recurring, or pending (offline, not sent yet)
   created_at?: string // when it was added to Monetra
+  account_id?: string | null // which of your accounts it's from (or into, for income)
+  to_account_id?: string | null // set on a transfer between two of your accounts: not spending or income
 }
 
 export type TransactionInput = Omit<Transaction, 'id' | 'source' | 'created_at'>
+
+export type AccountType = 'bank' | 'ewallet' | 'cash' | 'credit_card' | 'savings' | 'investment'
+
+export type Account = {
+  id: string
+  name: string
+  type: AccountType
+  opening_balance: number // negative for money owed on a credit card
+  opening_date: string // yyyy-MM-dd; transactions from this date count towards the balance
+  color: string | null
+  archived: boolean
+}
+
+export type AccountInput = Omit<Account, 'id' | 'archived'>
 
 export type Budget = {
   id: string
@@ -63,6 +79,7 @@ export type RecurringTransaction = {
   last_month: string | null // yyyy-MM-01, last month added or skipped
   auto_add: boolean // false = ask first on the dashboard
   active: boolean // false = paused
+  account_id?: string | null // paid from (or into) this account
 }
 
 export type RecurringInput = Omit<RecurringTransaction, 'id' | 'last_month'>

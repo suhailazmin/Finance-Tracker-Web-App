@@ -12,6 +12,11 @@ const RULES: { test: (message: string, code: string) => boolean; text: string }[
     text: 'Counting a category as a transfer or refund needs a one-time database update: run supabase/migrations/20261201_category_kinds.sql in the Supabase SQL Editor.',
   },
   {
+    // accounts (supabase/migrations/20261202_accounts.sql) haven't been set up in this database yet
+    test: (m) => /\b(to_)?account_id\b|public\.accounts\b/i.test(m) && /column|schema cache|does not exist/i.test(m),
+    text: 'Accounts need a one-time database update: run supabase/migrations/20261202_accounts.sql in the Supabase SQL Editor.',
+  },
+  {
     test: (m) => m.startsWith(OFFLINE_NAME) || /failed to fetch|load failed|networkerror|network request failed/i.test(m),
     text: 'You’re offline or the connection dropped. Check your internet and try again.',
   },
