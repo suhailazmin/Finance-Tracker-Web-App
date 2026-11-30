@@ -1,10 +1,18 @@
 export type TransactionType = 'income' | 'expense'
 
+// How a category's transactions count in totals:
+//   normal   — spending (expense categories) or income (income categories)
+//   transfer — money moving between your own accounts (into savings, paying a credit card bill):
+//              not spending and not income
+//   refund   — money back on a purchase (income categories): lowers spending instead of adding income
+export type CategoryKind = 'normal' | 'transfer' | 'refund'
+
 export type Category = {
   id: string
   name: string
   type: TransactionType
   color: string | null
+  kind?: CategoryKind // missing until supabase/migrations/20261201_category_kinds.sql has run: counts as normal
 }
 
 export type Transaction = {

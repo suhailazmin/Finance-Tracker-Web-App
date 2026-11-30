@@ -8,6 +8,9 @@ create table categories (
   name text not null,
   type text not null check (type in ('income','expense')),
   color text default '#64748b',
+  -- normal: spending or income; transfer: between your own accounts (savings, card bills), counted as
+  -- neither; refund: money back on a purchase, lowers spending (income categories only)
+  kind text not null default 'normal' check (kind in ('normal','transfer','refund') and (kind <> 'refund' or type = 'income')),
   unique (user_id, name)
 );
 
@@ -75,30 +78,33 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  insert into categories (user_id, name, type, color) values
-    (new.id, 'Food & Drinks', 'expense', '#dc2626'),
-    (new.id, 'Transportation', 'expense', '#7c3aed'),
-    (new.id, 'Housing', 'expense', '#92400e'),
-    (new.id, 'Shopping', 'expense', '#db2777'),
-    (new.id, 'Bills & Utilities', 'expense', '#2563eb'),
-    (new.id, 'Health & Medical', 'expense', '#0891b2'),
-    (new.id, 'Entertainment', 'expense', '#c026d3'),
-    (new.id, 'Education', 'expense', '#ca8a04'),
-    (new.id, 'Family & Personal', 'expense', '#0d9488'),
-    (new.id, 'Travel', 'expense', '#16a34a'),
-    (new.id, 'Insurance', 'expense', '#059669'),
-    (new.id, 'Gifts & Donations', 'expense', '#ea580c'),
-    (new.id, 'Debt & Loan Payments', 'expense', '#64748b'),
-    (new.id, 'Savings & Investments', 'expense', '#059669'),
-    (new.id, 'Other Expenses', 'expense', '#64748b'),
-    (new.id, 'Salary', 'income', '#059669'),
-    (new.id, 'Freelance & Side Income', 'income', '#0d9488'),
-    (new.id, 'Business Income', 'income', '#2563eb'),
-    (new.id, 'Bonus & Rewards', 'income', '#ca8a04'),
-    (new.id, 'Investment Returns', 'income', '#16a34a'),
-    (new.id, 'Allowance', 'income', '#7c3aed'),
-    (new.id, 'Refund', 'income', '#db2777'),
-    (new.id, 'Other Income', 'income', '#64748b');
+  insert into categories (user_id, name, type, color, kind) values
+    (new.id, 'Food & Drinks', 'expense', '#dc2626', 'normal'),
+    (new.id, 'Transportation', 'expense', '#7c3aed', 'normal'),
+    (new.id, 'Housing', 'expense', '#92400e', 'normal'),
+    (new.id, 'Shopping', 'expense', '#db2777', 'normal'),
+    (new.id, 'Bills & Utilities', 'expense', '#2563eb', 'normal'),
+    (new.id, 'Health & Medical', 'expense', '#0891b2', 'normal'),
+    (new.id, 'Entertainment', 'expense', '#c026d3', 'normal'),
+    (new.id, 'Education', 'expense', '#ca8a04', 'normal'),
+    (new.id, 'Family & Personal', 'expense', '#0d9488', 'normal'),
+    (new.id, 'Travel', 'expense', '#16a34a', 'normal'),
+    (new.id, 'Insurance', 'expense', '#059669', 'normal'),
+    (new.id, 'Gifts & Donations', 'expense', '#ea580c', 'normal'),
+    (new.id, 'Debt & Loan Payments', 'expense', '#64748b', 'normal'),
+    (new.id, 'Savings & Investments', 'expense', '#059669', 'transfer'),
+    (new.id, 'Credit Card Payment', 'expense', '#7c3aed', 'transfer'),
+    (new.id, 'Own Account Transfer', 'expense', '#0891b2', 'transfer'),
+    (new.id, 'Other Expenses', 'expense', '#64748b', 'normal'),
+    (new.id, 'Salary', 'income', '#059669', 'normal'),
+    (new.id, 'Freelance & Side Income', 'income', '#0d9488', 'normal'),
+    (new.id, 'Business Income', 'income', '#2563eb', 'normal'),
+    (new.id, 'Bonus & Rewards', 'income', '#ca8a04', 'normal'),
+    (new.id, 'Investment Returns', 'income', '#16a34a', 'normal'),
+    (new.id, 'Allowance', 'income', '#7c3aed', 'normal'),
+    (new.id, 'Refund', 'income', '#db2777', 'refund'),
+    (new.id, 'Transfer from Savings', 'income', '#0891b2', 'transfer'),
+    (new.id, 'Other Income', 'income', '#64748b', 'normal');
 
   insert into category_rules (user_id, keyword, category_id, priority)
   select new.id, r.keyword, c.id, r.priority
@@ -130,10 +136,11 @@ begin
     ('TAKAFUL', 'Insurance', 'expense', 0), ('ZAKAT', 'Gifts & Donations', 'expense', 0), ('DERMA', 'Gifts & Donations', 'expense', 0),
     ('PTPTN', 'Debt & Loan Payments', 'expense', 0), ('AEON CREDIT', 'Debt & Loan Payments', 'expense', 10), ('LOAN', 'Debt & Loan Payments', 'expense', 0),
     ('ASB', 'Savings & Investments', 'expense', 0), ('TABUNG HAJI', 'Savings & Investments', 'expense', 0), ('STASHAWAY', 'Savings & Investments', 'expense', 0),
-    ('SALARY', 'Salary', 'income', 0), ('GAJI', 'Salary', 'income', 0), ('FREELANCE', 'Freelance & Side Income', 'income', 0),
-    ('BONUS', 'Bonus & Rewards', 'income', 0), ('CASHBACK', 'Bonus & Rewards', 'income', 0), ('DIVIDEND', 'Investment Returns', 'income', 0),
-    ('HIBAH', 'Investment Returns', 'income', 0), ('ALLOWANCE', 'Allowance', 'income', 0), ('ELAUN', 'Allowance', 'income', 0),
-    ('REFUND', 'Refund', 'income', 0)
+    ('CREDIT CARD', 'Credit Card Payment', 'expense', 0), ('CARD PAYMENT', 'Credit Card Payment', 'expense', 0), ('CC PAYMENT', 'Credit Card Payment', 'expense', 0),
+    ('OWN ACCOUNT', 'Own Account Transfer', 'expense', 0), ('OWN ACC', 'Own Account Transfer', 'expense', 0), ('SALARY', 'Salary', 'income', 0),
+    ('GAJI', 'Salary', 'income', 0), ('FREELANCE', 'Freelance & Side Income', 'income', 0), ('BONUS', 'Bonus & Rewards', 'income', 0),
+    ('CASHBACK', 'Bonus & Rewards', 'income', 0), ('DIVIDEND', 'Investment Returns', 'income', 0), ('HIBAH', 'Investment Returns', 'income', 0),
+    ('ALLOWANCE', 'Allowance', 'income', 0), ('ELAUN', 'Allowance', 'income', 0), ('REFUND', 'Refund', 'income', 0)
   ) as r(keyword, category, type, priority)
   join categories c on c.user_id = new.id and c.name = r.category and c.type = r.type;
 

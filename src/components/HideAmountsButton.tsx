@@ -15,7 +15,7 @@ export default function HideAmountsButton({ className }: { className?: string })
       aria-label="Hide amounts"
       title={hidden ? 'Show amounts' : 'Hide amounts'}
       className={cn(
-        'flex size-9 shrink-0 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'relative flex size-9 shrink-0 items-center after:absolute after:-inset-1.5 justify-center rounded-full transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
         className
       )}
     >

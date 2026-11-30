@@ -166,7 +166,7 @@ export function buildPriorities(input: PriorityInput): Priority[] {
   }
 
   // ---- uncategorized spending is left out of every budget ----
-  const uncategorized = transactions.filter((t) => t.type === 'expense' && !t.category_id).length
+  const uncategorized = transactions.filter((t) => t.type === 'expense' && !t.category_id && t.amount > 0).length
   if (uncategorized > 0) {
     items.push({
       id: 'uncategorized',

@@ -16,7 +16,7 @@ export default function DailySpendingChart({ transactions, month }: { transactio
   const { dark } = useTheme()
   const byDate = new Map<string, number>()
   for (const t of transactions) {
-    if (t.type === 'expense') byDate.set(t.date, addRM(byDate.get(t.date) ?? 0, t.amount))
+    if (t.type === 'expense' && t.amount > 0) byDate.set(t.date, addRM(byDate.get(t.date) ?? 0, t.amount))
   }
 
   const data: Row[] = eachDayOfInterval({ start: startOfMonth(month), end: endOfMonth(month) }).map((d) => {

@@ -23,6 +23,7 @@ import { monthKey, nextOccurrence, occurrenceIn, ordinal } from '../lib/recurrin
 import type { Category, CategoryRule, RecurringInput, RecurringTransaction, TransactionType } from '../lib/types'
 import migrationSql from '../../supabase/migrations/20261127_recurring_transactions.sql?raw'
 import { sumRM } from '../lib/money'
+import { kindsOf } from '../lib/totals'
 import { toast } from 'sonner'
 import MoneyInput from '../components/MoneyInput'
 
@@ -34,10 +35,14 @@ export default function Recurring() {
   const { rules } = useCategoryRules()
   const { items, loaded, error, missingTable, add, update, remove, setActive } = useRecurring()
 
-  const monthly = (type: TransactionType) =>
-    sumRM(items.filter((i) => i.active && i.type === type).map((i) => i.amount))
+  // transfers (to savings, card bills) aren't spending or income, but they do use up the money
+  const kinds = kindsOf(categories)
+  const isTransfer = (i: { category_id: string | null }) => Boolean(i.category_id && kinds.get(i.category_id) === 'transfer')
+  const monthly = (type: TransactionType, transfers = false) =>
+    sumRM(items.filter((i) => i.active && i.type === type && isTransfer(i) === transfers).map((i) => i.amount))
   const moneyIn = monthly('income')
   const moneyOut = monthly('expense')
+  const movedOut = sumRM([monthly('expense', true), -monthly('income', true)])
 
   return (
     <div className="space-y-6">
@@ -60,8 +65,13 @@ export default function Recurring() {
               <div className="grid grid-cols-3 gap-3">
                 <MiniStat label="In each month" value={formatRM(moneyIn)} />
                 <MiniStat label="Out each month" value={formatRM(moneyOut)} />
-                <MiniStat label="Left over" value={formatRM(moneyIn - moneyOut)} />
+                <MiniStat label="Left over" value={formatRM(sumRM([moneyIn, -moneyOut, -movedOut]))} />
               </div>
+            )}
+            {movedOut > 0 && (
+              <p className="-mt-1 text-xs text-muted-foreground">
+                {formatRM(movedOut)} a month moves to savings or other accounts. It’s taken off Left over but isn’t counted as spending.
+              </p>
             )}
             <Card className="gap-0 py-0">
               <div className="flex items-center gap-3 border-b px-5 py-4">
