@@ -93,7 +93,7 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 | Offline | [vite-plugin-pwa](https://vite-pwa-org.netlify.app) (Workbox service worker) |
 | Testing | [Vitest](https://vitest.dev) |
 | Backend | [Supabase](https://supabase.com): Postgres, Auth and row-level security |
-| Receipt scanning | [Claude](https://www.anthropic.com/api) (Opus 5.5) via the [Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript), in a Vercel function |
+| Receipt scanning | [Claude](https://www.anthropic.com/api) (Haiku 5.5) via the [Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript), in a Vercel function |
 | Hosting | [Vercel](https://vercel.com), plus a GitHub Actions job that keeps the free Supabase project awake |
 
 ## Getting started
@@ -184,7 +184,7 @@ The **Scan receipt** button sends the photo to a Vercel function, [`api/scan-rec
 2. In **Vercel → Settings → Environment Variables**, add `ANTHROPIC_API_KEY` as a **Sensitive** variable (no `VITE_` prefix, so it never reaches the browser), then redeploy.
 3. Optional: in the Anthropic Console, set a monthly **spend limit**.
 
-Each scan costs roughly US$0.01–0.02 (about 5–10 sen). It doesn't run under `npm run dev` or `npm run preview`, which serve only the app; use a Vercel preview deployment (or `vercel dev`) to try it.
+Each scan costs about US$0.0004 (a fraction of a sen), so the smallest top-up of US$5 lasts for many thousands of scans. It doesn't run under `npm run dev` or `npm run preview`, which serve only the app; use a Vercel preview deployment (or `vercel dev`) to try it.
 
 ## Project structure
 
