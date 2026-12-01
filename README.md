@@ -44,6 +44,7 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 ### Tracking
 - **Dashboard**: the monthly surplus (income minus spending, or the shortfall when spending is higher), income and expenses compared with last month, how much of your income you kept, **your priorities**, the month-end forecast, recent transactions and spending by category (tap a category to see its transactions). The 6-month trend, daily spending and goals are one tap away under **More insights**
 - **Transactions**: add, edit and delete income and expenses, grouped by day with category icons. Amounts fill in from the right like an ATM, so there's no decimal point to type: `1` `2` `5` `0` is RM 12.50, and phones show the number pad. Tap one for its **details**: full description, amount, date, category, type, where it came from (added by you, imported, recurring) and when it was added, with a link to everything from the same merchant
+- **Scan a receipt**: tap **Scan receipt** above the form and take a photo (or pick one). Claude reads the total (the final total after SST and rounding, not the subtotal or the cash you handed over), the date, the shop and a likely category, and fills in the form for you to check before adding it. Your own auto-categorize rules still win. The photo isn't kept. Needs the one-time setup in [Receipt scanning](#receipt-scanning)
 - **Search**: by merchant or by **exact amount** (`12.50` or `RM 12.50`), across every month, this month or **a date range**, combined with category and expense/income filters. Export saves exactly what's found
 - **Import bank statements (CSV)**: works with Maybank, CIMB, Touch ’n Go eWallet and other exports. Monetra finds the columns and reads Malaysian dates and amounts (`1,234.50`, `12.00-`, `CR`/`DR`). Before saving you see:
   - a summary: how many will be imported (money in and out), how many are already in Monetra, possible duplicates and lines that couldn't be read
@@ -92,6 +93,7 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 | Offline | [vite-plugin-pwa](https://vite-pwa-org.netlify.app) (Workbox service worker) |
 | Testing | [Vitest](https://vitest.dev) |
 | Backend | [Supabase](https://supabase.com): Postgres, Auth and row-level security |
+| Receipt scanning | [Claude](https://www.anthropic.com/api) (Opus 5.5) via the [Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript), in a Vercel function |
 | Hosting | [Vercel](https://vercel.com), plus a GitHub Actions job that keeps the free Supabase project awake |
 
 ## Getting started
@@ -155,7 +157,7 @@ Every pull request runs the tests, lint and a production build on GitHub Actions
 2. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as environment variables.
 3. Add the deployed URL to Supabase's **Redirect URLs**.
 
-[`vercel.json`](vercel.json) sends every path to `index.html`, so routes like `/budgets` still work when you refresh the page. When a new version is deployed, open copies of the app show a **Reload** prompt instead of refreshing mid-task.
+[`vercel.json`](vercel.json) sends every path except `/api/` to `index.html`, so routes like `/budgets` still work when you refresh the page. When a new version is deployed, open copies of the app show a **Reload** prompt instead of refreshing mid-task.
 
 ### Keeping the free Supabase project awake
 
@@ -174,9 +176,21 @@ Reminders are phone notifications sent once a day by a GitHub Actions job ([`.gi
 
 > The service_role key can read every account's data, so it only goes in GitHub's encrypted secrets: never in the app, `.env.local` or Vercel. The private VAPID key likewise stays in GitHub only.
 
+### Receipt scanning
+
+The **Scan receipt** button sends the photo to a Vercel function, [`api/scan-receipt.ts`](api/scan-receipt.ts), which asks Claude to read it. The function only answers people signed in to your Monetra (it checks their Supabase session first), and the photo is read and then dropped. To switch it on:
+
+1. Create an API key at [console.anthropic.com](https://console.anthropic.com) → **API Keys**, and add some credit under **Billing**.
+2. In **Vercel → Settings → Environment Variables**, add `ANTHROPIC_API_KEY` as a **Sensitive** variable (no `VITE_` prefix, so it never reaches the browser), then redeploy.
+3. Optional: in the Anthropic Console, set a monthly **spend limit**.
+
+Each scan costs roughly US$0.01–0.02 (about 5–10 sen). It doesn't run under `npm run dev` or `npm run preview`, which serve only the app; use a Vercel preview deployment (or `vercel dev`) to try it.
+
 ## Project structure
 
 ```text
+api/
+└── scan-receipt.ts  Vercel function: reads a receipt photo with Claude
 src/
 ├── pages/           Dashboard, Transactions, Import, Recurring, Budgets, Goals, Categories, Rules, Account, Login
 │                    (each loads on demand)
