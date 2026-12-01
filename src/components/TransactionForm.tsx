@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { format } from 'date-fns'
-import { Sparkles } from 'lucide-react'
+import { Camera, Loader2, Sparkles, X } from 'lucide-react'
 import Field from './Field'
 import { FormMessage } from './Feedback'
 import SegmentedControl from './SegmentedControl'
@@ -11,6 +11,8 @@ import { findRule } from '../lib/categorize'
 import type { Account, Category, CategoryRule, SavingsGoal, Transaction, TransactionInput, TransactionType } from '../lib/types'
 import GoalSelect from './GoalSelect'
 import MoneyInput from './MoneyInput'
+import { formatAmountInput } from '../lib/moneyInput'
+import { scanReceipt, shrinkPhoto, type ScanResult } from '../lib/receiptScan'
 
 type Props = {
   categories: Category[]
@@ -49,6 +51,11 @@ export default function TransactionForm({ categories, accounts = [], goals = [],
   const [goalId, setGoalId] = useState(initial?.goal_id ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  // receipt scanning (new transactions only): the photo is read on the server and not kept
+  const photoInput = useRef<HTMLInputElement>(null)
+  const [scanning, setScanning] = useState(false)
+  const [scan, setScan] = useState<{ preview: string; result: ScanResult } | null>(null)
+  const [scanError, setScanError] = useState('')
 
   const options = categories.filter((c) => c.type === type)
 
@@ -64,6 +71,35 @@ export default function TransactionForm({ categories, accounts = [], goals = [],
     setType(next)
     // a category only belongs to one type, so drop the user's pick if it no longer fits
     if (!categories.some((c) => c.id === chosenCategoryId && c.type === next)) setChosenCategoryId(null)
+  }
+
+  async function handlePhoto(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = '' // so the same photo can be picked again
+    if (!file) return
+    setScanning(true)
+    setScanError('')
+    setScan(null)
+    try {
+      const photo = await shrinkPhoto(file)
+      // a receipt is spending, never a transfer between your own accounts
+      const choices = categories.filter((c) => c.type === 'expense' && c.kind !== 'transfer').map((c) => ({ id: c.id, name: c.name }))
+      const result = await scanReceipt(photo.data, choices)
+      setType('expense')
+      setAmount(result.currency === 'MYR' ? result.amount : '')
+      if (result.date) setDate(result.date)
+      if (result.merchant) setDescription(result.merchant)
+      // your own auto-categorise rule for this shop wins over Claude's suggestion
+      const own = findRule(result.merchant, rules)
+      const ruleFits = own && categories.some((c) => c.id === own.category_id && c.type === 'expense')
+      setChosenCategoryId(ruleFits ? null : result.category_id)
+      setScan({ preview: photo.preview, result })
+      setError('')
+    } catch (err) {
+      setScanError((err as Error).message)
+    } finally {
+      setScanning(false)
+    }
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -106,12 +142,41 @@ export default function TransactionForm({ categories, accounts = [], goals = [],
         setDescription('')
         setAmount('')
         setChosenCategoryId(null)
+        setScan(null)
       }
     }
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {!initial && (
+        <div className="space-y-2">
+          <input ref={photoInput} type="file" accept="image/*" className="hidden" onChange={handlePhoto} />
+          <Button type="button" variant="outline" className="w-full" disabled={scanning} onClick={() => photoInput.current?.click()}>
+            {scanning ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Camera aria-hidden="true" />}
+            {scanning ? 'Reading your receipt…' : 'Scan receipt'}
+          </Button>
+          {scanError && <FormMessage>{scanError}</FormMessage>}
+          {scan && (
+            <div role="status" className="flex items-center gap-3 rounded-lg border bg-muted/40 p-2 pr-1">
+              <img src={scan.preview} alt="Your receipt" className="size-12 shrink-0 rounded-md object-cover" />
+              <p className="min-w-0 flex-1 text-sm">
+                {scan.result.currency === 'MYR' ? (
+                  <>Filled in from your receipt. Check the amount, then add it.</>
+                ) : (
+                  <>
+                    This receipt is in {scan.result.currency} {formatAmountInput(scan.result.amount)}. Enter what it cost in RM.
+                  </>
+                )}
+              </p>
+              <Button type="button" variant="ghost" size="icon" aria-label="Dismiss" onClick={() => setScan(null)}>
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
       <SegmentedControl
         label="Transaction type"
         value={type}
