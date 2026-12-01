@@ -37,6 +37,10 @@ export const GLOSSARY = {
     title: 'Refunds',
     text: 'Money back on something you bought. It lowers your spending instead of counting as income.',
   },
+  totalBalance: {
+    title: 'Total balance',
+    text: 'All the money in the accounts you’ve added, minus what you owe on credit cards. It stays up to date from the transactions you tag with each account. This month’s income and spending are in the line above it.',
+  },
   netWorth: {
     title: 'Net worth',
     text: 'Everything in your accounts minus what you owe on credit cards. It only counts the accounts you’ve added here, from the balances you entered.',

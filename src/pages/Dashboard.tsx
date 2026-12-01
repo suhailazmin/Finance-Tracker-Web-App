@@ -19,6 +19,7 @@ import DashboardHero from '../components/DashboardHero'
 import DueRecurring from '../components/DueRecurring'
 import EmptyState from '../components/EmptyState'
 import AccountsSummary from '../components/AccountsSummary'
+import { useAccounts } from '../hooks/useAccounts'
 import ForecastCard from '../components/ForecastCard'
 import GettingStarted from '../components/GettingStarted'
 import PrioritiesCard from '../components/PrioritiesCard'
@@ -62,6 +63,7 @@ export default function Dashboard() {
   const { budgets } = useBudgets(month)
   const { goals } = useSavingsGoals()
   const { items: recurring } = useRecurring()
+  const accounts = useAccounts()
   // read the clock once; the forecast only applies to the month we're in
   const [today] = useState(() => new Date())
   const showForecast = isCurrentMonth(month, today) && !loading
@@ -95,7 +97,20 @@ export default function Dashboard() {
       {/* Surplus card + four stat tiles */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <DashboardHero month={month} surplus={surplus} income={income} expenses={expenses} current={isCurrentMonth(month, today)} />
+          <DashboardHero
+            month={month}
+            surplus={surplus}
+            income={income}
+            expenses={expenses}
+            current={isCurrentMonth(month, today)}
+            balance={{
+              // before the accounts migration, or with no accounts yet, the card invites you to add them
+              state: !accounts.loaded ? 'loading' : accounts.active.length === 0 ? 'none' : 'ready',
+              total: accounts.netWorth,
+              owed: accounts.owed,
+              count: accounts.active.length,
+            }}
+          />
         </div>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-7">
           <StatTile
