@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Landmark } from 'lucide-react'
 import AccountIcon from './AccountIcon'
-import InfoTip from './InfoTip'
 import SectionCard from './SectionCard'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -11,22 +10,17 @@ import { formatRM } from '../lib/format'
 
 // Dashboard card: what's in each account and your net worth (only once you've added accounts)
 export default function AccountsSummary() {
-  const { active, balances, netWorth, owed, loaded, missingTable } = useAccounts()
+  const { active, balances, loaded, missingTable } = useAccounts()
   if (!loaded || missingTable || active.length === 0) return null
 
   return (
     <SectionCard
       title={
         <>
-          Accounts <InfoTip term="netWorth" className="-my-1" />
+          Your accounts
         </>
       }
-      description={
-        <>
-          Net worth <strong className={cn('text-foreground', netWorth < 0 && 'text-destructive')}>{netWorth < 0 ? '−' : ''}{formatRM(Math.abs(netWorth))}</strong>
-          {owed > 0 && <> · {formatRM(owed)} owed on cards</>}
-        </>
-      }
+      description="What’s in each one, from what you’ve recorded"
       icon={Landmark}
       actions={
         <Button asChild variant="ghost" size="sm" className="font-bold text-primary hover:text-primary">
