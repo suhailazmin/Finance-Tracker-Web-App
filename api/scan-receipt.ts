@@ -7,11 +7,12 @@
 // The photo is read and then dropped; nothing is stored.
 
 import Anthropic from '@anthropic-ai/sdk'
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
-const MODEL = 'claude-opus-5-5'
+// Haiku: reads clear receipts well for a fraction of a sen per scan (about US$0.0004)
+const MODEL = 'claude-haiku-5-5'
 // a compressed phone photo is ~0.5 MB; Vercel refuses request bodies over 4.5 MB
 const MAX_IMAGE_CHARS = 4_000_000
 const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
@@ -132,12 +133,9 @@ export async function POST(request: Request): Promise<Response> {
   const list = body.categories.length ? body.categories.map((c) => `- ${c.name}`).join('\n') : '(none: set category to null)'
   const client = new Anthropic()
   try {
-    const response = await client.beta.messages.parse({
+    const response = await client.messages.parse({
       model: MODEL,
       max_tokens: 16000,
-      // if Claude declines, the request is retried on a fallback model in the same call
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
       system: SYSTEM,
       messages: [
         {
@@ -149,7 +147,7 @@ export async function POST(request: Request): Promise<Response> {
         },
       ],
       // reading a receipt is quick work: low effort keeps it fast and cheap
-      output_config: { effort: 'low', format: betaZodOutputFormat(Reading) },
+      output_config: { effort: 'low', format: zodOutputFormat(Reading) },
     })
 
     if (response.stop_reason === 'refusal' || response.stop_reason === 'max_tokens' || !response.parsed_output) {
