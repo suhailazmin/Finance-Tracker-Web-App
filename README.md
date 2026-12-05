@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/assets/monetra-logo.png" alt="Monetra – Expenses Tracker" width="220" />
+  <img src="src/assets/monetra-logo2.png" alt="Monetra – Expenses Tracker" width="220" />
 </p>
 
 <p align="center">
