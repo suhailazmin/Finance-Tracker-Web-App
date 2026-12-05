@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { MailCheck } from 'lucide-react'
-import monetraLogo from '../assets/monetra-logo.png'
+import monetraLogo from '../assets/monetra-logo2.png'
+import monetraLogoDark from '../assets/monetra-logo2-dark.png'
 import { FormMessage } from '../components/Feedback'
 import Field from '../components/Field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -85,12 +86,14 @@ export default function Login() {
     <main className="app-backdrop flex min-h-svh items-center justify-center p-4">
       <div className="w-full max-w-sm space-y-6">
         <h1 className="flex justify-center">
+          <img src={monetraLogo} alt="Monetra – Expenses Tracker" width={200} height={198} className="w-50 dark:hidden" />
+          {/* same logo with light lettering, so it sits straight on the dark background */}
           <img
-            src={monetraLogo}
+            src={monetraLogoDark}
             alt="Monetra – Expenses Tracker"
             width={200}
-            height={204}
-            className="w-50 dark:box-content dark:rounded-3xl dark:bg-brand-ivory dark:p-4"
+            height={198}
+            className="hidden w-50 dark:block"
           />
         </h1>
 
