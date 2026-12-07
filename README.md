@@ -159,13 +159,30 @@ Every pull request runs the tests, lint and a production build on GitHub Actions
 
 [`vercel.json`](vercel.json) sends every path except `/api/` to `index.html`, so routes like `/budgets` still work when you refresh the page. When a new version is deployed, open copies of the app show a **Reload** prompt instead of refreshing mid-task.
 
-### Branches: `staging` and `main`
+### From a new feature to the live app
 
-- **`main` is the live app.** Every merge into it goes to production on Vercel.
-- **`staging` is for trying things first.** Changes go into `staging` through pull requests, and Vercel deploys it to its own address: `finance-tracker-web-app-2msr-git-staging-azmin.vercel.app`. Branch addresses are behind Vercel sign-in, so only you can open them.
-- **To publish,** open a pull request from `staging` into `main` and merge it.
+```
+feature branch ──PR──▶ staging ──PR──▶ main
+                     (try it here)   (live app)
+```
 
-Staging uses the **same Supabase project** as the live app, so anything you add or delete there changes your real data. For Google sign-in on staging, add `https://finance-tracker-web-app-2msr-git-staging-azmin.vercel.app/**` to Supabase's **Redirect URLs**; email sign-in works without it.
+| Branch | What it is | Address |
+|---|---|---|
+| `main` | The live app; every merge goes to production. The default branch. | `finance-tracker-web-app-2msr.vercel.app` |
+| `staging` | Where changes are tried before going live. | `finance-tracker-web-app-2msr-git-staging-azmin.vercel.app` (behind Vercel sign-in) |
+
+1. **Build** the feature on its own branch, made from `staging` (e.g. `feat/receipt-scan`). Before opening a PR, run `npm test`, `npm run lint` and `npm run build`.
+2. **Open a pull request into `staging`.** Vercel adds a preview link for the PR itself.
+3. **Merge it.** Vercel deploys `staging` in about a minute; try the change there, on your phone too. Delete the feature branch.
+4. **Repeat** for more changes. They collect on `staging` while the live app stays as it is. Fix anything that isn't right with another PR into `staging`.
+5. **Publish:** open a pull request from `staging` into `main` and merge it. Vercel deploys the live app in about a minute, and open copies of the app show a **Reload** prompt.
+
+**Urgent fix to the live app:** branch from `main`, open the PR straight into `main`, then merge `main` into `staging` so the two don't drift apart.
+
+**Things to know about staging:**
+- It uses the **same Supabase project** as the live app, so anything you add or delete there changes your real data.
+- For Google sign-in on staging, add `https://finance-tracker-web-app-2msr-git-staging-azmin.vercel.app/**` to Supabase's **Redirect URLs**. Email sign-in works without it.
+- Nothing stops a pull request from targeting `main` directly, so check the base branch says `staging` when opening one.
 
 ### Keeping the free Supabase project awake
 
