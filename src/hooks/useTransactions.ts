@@ -10,6 +10,7 @@ import { beginLoad, useRefreshVersion } from '../lib/refresh'
 import type { Transaction, TransactionInput } from '../lib/types'
 import { friendlyError } from '../lib/errors'
 import { formatRM } from '../lib/format'
+import { markJustAdded } from '../lib/motion'
 
 const ymd = (d: Date) => format(d, 'yyyy-MM-dd')
 
@@ -59,10 +60,12 @@ export function useTransactions(month: Date) {
     if (error && isOfflineError(error)) {
       // no connection: keep it on this device and send it when we're back online
       await queueTransaction(input)
+      markJustAdded(input)
       toast('Saved on this device', { description: 'It will be added to Monetra when you’re back online.' })
       return undefined
     }
     if (!error) {
+      markJustAdded(input) // the list lights up the new row (lib/motion.ts)
       refresh()
       toast.success(`${input.type === 'income' ? 'Income' : 'Expense'} added`, { description: `${formatRM(input.amount)} · ${input.description}` })
     }

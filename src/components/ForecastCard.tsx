@@ -96,9 +96,9 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
           role="img"
           aria-label={`Spent ${formatRM(spent)} so far, about ${formatRM(stillToCome)} more expected${income > 0 ? `, income ${formatRM(income)}` : ''}`}
         >
-          <div className="h-full" style={{ width: `${(spent / scale) * 100}%`, backgroundColor: chartColors.expenses }} />
+          <div className="bar-fill h-full" style={{ width: `${(spent / scale) * 100}%`, backgroundColor: chartColors.expenses }} />
           <div
-            className="h-full border-l-2 border-card"
+            className="bar-fill h-full border-l-2 border-card"
             style={{ width: `${(stillToCome / scale) * 100}%`, backgroundColor: `color-mix(in srgb, ${chartColors.expenses} 35%, var(--card))` }}
           />
           {income > 0 && (

@@ -11,6 +11,7 @@ import GoalProgress from '../components/GoalProgress'
 import { useMonthlyTotals } from '../hooks/useMonthlyTotals'
 import { useSavingsGoals } from '../hooks/useSavingsGoals'
 import { formatRM } from '../lib/format'
+import { celebrate } from '../lib/motion'
 import { EMERGENCY_FUND_NAME, averageMonthlyExpenses, roundUpTo100 } from '../lib/goals'
 import type { SavingsGoal, SavingsGoalInput } from '../lib/types'
 import { toast } from 'sonner'
@@ -149,7 +150,13 @@ function GoalCard({ goal, onUpdate, onContribute, onRemove }: GoalCardProps) {
       setMessage({ ok: false, text: error })
     } else {
       setMessage(null)
-      toast.success(`${direction === 1 ? 'Added' : 'Withdrew'} ${formatRM(value)}`, { description: goal.name })
+      const reached = direction === 1 && goal.target_amount > 0 && goal.current_amount < goal.target_amount && goal.current_amount + value >= goal.target_amount
+      if (reached) {
+        celebrate()
+        toast.success(`🎉 You reached “${goal.name}”!`, { description: `${formatRM(goal.target_amount)} saved. Well done.` })
+      } else {
+        toast.success(`${direction === 1 ? 'Added' : 'Withdrew'} ${formatRM(value)}`, { description: goal.name })
+      }
       setAmount('')
     }
   }

@@ -21,7 +21,7 @@ export default function GoalProgress({ goal }: { goal: SavingsGoal }) {
       </div>
       <div className="mt-1.5 h-2.5 rounded-full" style={{ backgroundColor: `color-mix(in srgb, ${chartColors.savings} 15%, transparent)` }}>
         <div
-          className="h-full rounded-full"
+          className="bar-fill h-full rounded-full"
           style={{ width: `${Math.min(share, 1) * 100}%`, backgroundColor: chartColors.savings }}
         />
       </div>

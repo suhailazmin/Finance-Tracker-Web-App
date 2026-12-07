@@ -21,6 +21,7 @@ import { useAccounts } from '../hooks/useAccounts'
 import { ACCOUNT_TYPES, accountTypeLabel, balanceDate, isDebt } from '../lib/accounts'
 import { formatRM } from '../lib/format'
 import type { Account, AccountInput, AccountType, SavingsGoal } from '../lib/types'
+import CountUp from '../components/CountUp'
 import GoalSelect from '../components/GoalSelect'
 import { useSavingsGoals } from '../hooks/useSavingsGoals'
 import migrationSql from '../../supabase/migrations/20261202_accounts.sql?raw'
@@ -61,7 +62,7 @@ export default function Accounts() {
                 </p>
                 <p className={cn('text-3xl font-extrabold tracking-tight', netWorth < 0 && 'text-destructive')}>
                   {netWorth < 0 ? '−' : ''}
-                  {formatRM(Math.abs(netWorth))}
+                  <CountUp value={Math.abs(netWorth)} duration={1100} />
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {formatRM(assets)} in your accounts{owed > 0 && <> · {formatRM(owed)} owed on cards</>}

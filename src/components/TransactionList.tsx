@@ -7,6 +7,8 @@ import TransactionForm from './TransactionForm'
 import { Button } from '@/components/ui/button'
 import { findRule } from '../lib/categorize'
 import { formatRM } from '../lib/format'
+import { isJustAdded } from '../lib/motion'
+import { cn } from '@/lib/utils'
 import { amountLook, kindsOf } from '../lib/totals'
 import type { Account, Category, CategoryRule, SavingsGoal, Transaction, TransactionInput } from '../lib/types'
 
@@ -33,6 +35,12 @@ export default function TransactionList({ transactions, categories, accounts = [
   const accountText = (t: Transaction) =>
     t.to_account_id ? `${accountName(t.account_id) ?? 'Account'} → ${accountName(t.to_account_id) ?? 'Account'}` : accountName(t.account_id)
   const categoryOf = (t: Transaction) => (t.category_id ? categoryById.get(t.category_id) : undefined)
+
+  // the row you just added lights up (index.css "Motion"). Once a row is picked it keeps the
+  // class, so a re-render can't cut its animation short.
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set())
+  const arrived = transactions.filter((t) => !fresh.has(t.id) && isJustAdded(t))
+  if (arrived.length) setFresh(new Set([...fresh, ...arrived.map((t) => t.id)])) // React's "adjust state while rendering"
 
   // the Undo toast says exactly which one went: Deleted “Grab ride” · −RM 15.30 · Transport · 25 Nov 2026
   function remove(t: Transaction) {
@@ -95,7 +103,7 @@ export default function TransactionList({ transactions, categories, accounts = [
                     />
                   </li>
                 ) : (
-                  <li key={t.id} className="flex items-center gap-1 py-1.5 pr-5 pl-2 transition-colors hover:bg-muted/40">
+                  <li key={t.id} className={cn('flex items-center gap-1 py-1.5 pr-5 pl-2 transition-colors hover:bg-muted/40', fresh.has(t.id) && 'row-new')}>
                     {/* the row itself opens the details */}
                     <button
                       type="button"

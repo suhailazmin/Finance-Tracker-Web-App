@@ -27,7 +27,7 @@ export default function BudgetMeter({ spent, limit, pace }: Props) {
         title={`${Math.round(used * 100)}% used`}
       >
         <div
-          className="h-full rounded-full"
+          className="bar-fill h-full rounded-full"
           style={{ width: `${Math.min(used, 1) * 100}%`, backgroundColor: fill }}
         />
         {pace !== undefined && pace > 0 && pace < 1 && (

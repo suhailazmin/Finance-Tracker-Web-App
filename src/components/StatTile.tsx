@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, ChevronRight, Minus } from 'lucide-react'
@@ -18,7 +19,8 @@ export type Delta = {
 
 type Props = {
   label: string
-  value: string
+  // text, or e.g. a <CountUp> that counts up to the amount
+  value: ReactNode
   icon: LucideIcon
   // colour of the matching chart series; the icon chip carries it so the value stays in text ink
   keyColor?: string
@@ -41,7 +43,7 @@ export default function StatTile({ label, value, icon: Icon, keyColor, delta, de
         : 'bg-destructive/10 text-destructive'
 
   const tile = (
-    <Card size="sm" className={cn('h-full gap-2.5 px-3.5 py-3.5 sm:gap-3 sm:px-4 sm:py-4', to && 'transition-colors group-hover:bg-muted/40', !to && className)}>
+    <Card size="sm" className={cn('h-full gap-2.5 px-3.5 py-3.5 sm:gap-3 sm:px-4 sm:py-4', to && 'transition-[background-color,translate,box-shadow] duration-200 group-hover:bg-muted/40 group-hover:shadow-md motion-safe:group-hover:-translate-y-0.5', !to && className)}>
       <div className="flex min-w-0 items-center gap-2.5">
         <span
           className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary"

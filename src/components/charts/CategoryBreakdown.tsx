@@ -48,7 +48,7 @@ export default function CategoryBreakdown({ transactions, categories, month }: P
           </div>
           <div className="mt-1 h-2.5 rounded-r bg-muted">
             <div
-              className="h-full rounded-r"
+              className="bar-fill h-full rounded-r"
               style={{ width: `${(r.amount / max) * 100}%`, backgroundColor: chartColors.expenses }}
             />
           </div>
