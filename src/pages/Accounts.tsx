@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { cn } from '@/lib/utils'
 import { useAccounts } from '../hooks/useAccounts'
-import { ACCOUNT_TYPES, accountTypeLabel, isDebt } from '../lib/accounts'
+import { ACCOUNT_TYPES, accountTypeLabel, balanceDate, isDebt } from '../lib/accounts'
 import { formatRM } from '../lib/format'
 import type { Account, AccountInput, AccountType, SavingsGoal } from '../lib/types'
 import GoalSelect from '../components/GoalSelect'
@@ -137,19 +137,21 @@ function AccountForm({
   // what's shown is always positive: money in the account, or money owed on a card
   const [balance, setBalance] = useState(initial ? Math.abs(initial.opening_balance).toFixed(2) : '')
   const [overdrawn, setOverdrawn] = useState(initial ? initial.opening_balance < 0 && initial.type !== 'credit_card' : false)
-  const [date, setDate] = useState(initial?.opening_date ?? today())
+  const [pickedDate, setPickedDate] = useState<string | null>(null) // set once the user picks a date
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const card = type === 'credit_card'
+  const signed = (card || overdrawn ? -1 : 1) * Number(balance || 0)
+  const date = balanceDate(initial, signed, pickedDate, today())
+  const movedToToday = !!initial && !pickedDate && date !== initial.opening_date
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     const clean = name.trim().replace(/\s+/g, ' ')
     if (!clean) return setError('Give the account a name, e.g. Maybank savings.')
     if (existing.some((a) => a.id !== initial?.id && a.name.toLowerCase() === clean.toLowerCase())) return setError(`You already have an account called “${clean}”.`)
-    const amount = Number(balance || 0)
     setBusy(true)
-    const message = await onSubmit({ name: clean, type, opening_balance: card || overdrawn ? -amount : amount, opening_date: date, color: initial?.color ?? null })
+    const message = await onSubmit({ name: clean, type, opening_balance: signed, opening_date: date, color: initial?.color ?? null })
     setBusy(false)
     if (message) return setError(message)
     setError('')
@@ -157,6 +159,7 @@ function AccountForm({
     if (!initial) {
       setName('')
       setBalance('')
+      setPickedDate(null)
     }
     onCancel?.()
   }
@@ -186,8 +189,15 @@ function AccountForm({
         >
           <MoneyInput value={balance} onChange={setBalance} />
         </Field>
-        <Field label="As of" hint="Transactions from this date count towards the balance.">
-          <Input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required />
+        <Field
+          label="As of"
+          hint={
+            movedToToday
+              ? 'Moved to today, since you changed the balance. Transactions from this date count towards it.'
+              : 'Transactions from this date count towards the balance.'
+          }
+        >
+          <Input type="date" value={date} max={today()} onChange={(e) => setPickedDate(e.target.value)} required />
         </Field>
       </div>
       {!card && (
