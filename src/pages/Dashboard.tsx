@@ -29,6 +29,7 @@ import MonthPicker from '../components/MonthPicker'
 import PageHeader from '../components/PageHeader'
 import RecentTransactions from '../components/RecentTransactions'
 import SectionCard from '../components/SectionCard'
+import CountUp from '../components/CountUp'
 import StatTile, { type Delta } from '../components/StatTile'
 import CategoryBreakdown from '../components/charts/CategoryBreakdown'
 import { Button } from '@/components/ui/button'
@@ -115,14 +116,14 @@ export default function Dashboard() {
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-7">
           <StatTile
             label="Income"
-            value={formatRM(income)}
+            value={<CountUp value={income} />}
             icon={ArrowDownLeft}
             keyColor={chartColors.income}
             delta={previous ? change(income, previous.income, previousName, true) : undefined}
           />
           <StatTile
             label="Expenses"
-            value={formatRM(expenses)}
+            value={<CountUp value={expenses} />}
             icon={ArrowUpRight}
             keyColor={chartColors.expenses}
             delta={previous ? change(expenses, previous.expenses, previousName, false) : undefined}
@@ -139,7 +140,7 @@ export default function Dashboard() {
           />
           <StatTile
             label="In savings goals"
-            value={formatRM(goalsSaved)}
+            value={<CountUp value={goalsSaved} />}
             icon={PiggyBank}
             detail={goals.length ? `Across ${goals.length} goal${goals.length === 1 ? '' : 's'}` : 'No goals yet'}
             to="/goals"

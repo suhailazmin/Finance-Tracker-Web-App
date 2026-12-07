@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { ChevronRight, Wallet } from 'lucide-react'
 import monetraIcon from '../assets/monetra-icon.png'
 import { formatRM } from '../lib/format'
+import CountUp from './CountUp'
 import HideAmountsButton from './HideAmountsButton'
 import InfoTip from './InfoTip'
 
@@ -38,7 +39,22 @@ export default function DashboardHero({ month, surplus, income, expenses, curren
             )}
           </p>
         </div>
-        <img src={monetraIcon} alt="" width={96} height={96} className="size-12 shrink-0 rotate-6 drop-shadow-xl sm:size-20" />
+        {/* bobs gently; a tap makes it wiggle (index.css "Motion") */}
+        <img
+          src={monetraIcon}
+          alt=""
+          width={96}
+          height={96}
+          className="mascot size-12 shrink-0 rotate-6 cursor-pointer drop-shadow-xl select-none sm:size-20"
+          draggable={false}
+          onPointerDown={(e) => {
+            const img = e.currentTarget
+            img.classList.remove('wiggle')
+            void img.offsetWidth // restart the wiggle if it's tapped again mid-way
+            img.classList.add('wiggle')
+          }}
+          onAnimationEnd={(e) => e.animationName === 'wiggle' && e.currentTarget.classList.remove('wiggle')}
+        />
       </div>
 
       <div className="relative mt-2 sm:mt-4">
@@ -51,7 +67,7 @@ export default function DashboardHero({ month, surplus, income, expenses, curren
           <>
             <p className="text-[2rem] leading-tight font-extrabold tracking-tight sm:text-[2.75rem]">
               {balance.total < 0 ? '−' : ''}
-              {formatRM(Math.abs(balance.total))}
+              <CountUp value={Math.abs(balance.total)} duration={1100} />
             </p>
             <Link
               to="/accounts"

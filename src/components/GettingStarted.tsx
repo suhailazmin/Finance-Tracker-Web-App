@@ -114,7 +114,7 @@ export default function GettingStarted() {
       }
     >
       <div className="mb-3 h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${doneCount} of ${core.length} steps done`}>
-        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(doneCount / core.length) * 100}%` }} />
+        <div className="bar-fill h-full rounded-full bg-primary" style={{ width: `${(doneCount / core.length) * 100}%` }} />
       </div>
       <ol className="space-y-3">
         {steps.map((s) => {

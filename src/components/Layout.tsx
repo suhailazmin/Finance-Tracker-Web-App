@@ -199,9 +199,12 @@ export default function Layout() {
         <PullToRefresh />
 
         <main className="mx-auto max-w-6xl px-4 pt-6 pb-[calc(6rem+max(0.75rem,env(safe-area-inset-bottom)))] lg:px-8 lg:pt-8 lg:pb-12">
-          <Suspense fallback={<PageLoading />}>
-            <Outlet />
-          </Suspense>
+          {/* keyed by page, so each page's sections rise in when you open it (index.css "Motion") */}
+          <div key={pathname} className="page-enter">
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
+          </div>
         </main>
       </div>
 
@@ -217,9 +220,9 @@ export default function Layout() {
           <Link
             to="/transactions#add"
             aria-label="Add transaction"
-            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-orange text-brand-ink shadow-md shadow-black/20 transition-transform outline-none focus-visible:ring-3 focus-visible:ring-white/60 active:scale-95"
+            className="group/add flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-orange text-brand-ink shadow-md shadow-black/20 transition-transform outline-none focus-visible:ring-3 focus-visible:ring-white/60 active:scale-90"
           >
-            <Plus className="size-6" strokeWidth={2.5} aria-hidden="true" />
+            <Plus className="size-6 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-active/add:rotate-90" strokeWidth={2.5} aria-hidden="true" />
           </Link>
           <TabLink {...tabLinks[2]} />
           <DropdownMenu>
@@ -284,8 +287,13 @@ function TabLink({ to, label, icon: Icon }: (typeof links)[number]) {
         )
       }
     >
-      <Icon className="size-5" aria-hidden="true" />
-      {label}
+      {({ isActive }) => (
+        <>
+          {/* the icon hops when its tab becomes the current one */}
+          <Icon className={cn('size-5', isActive && 'tab-pop')} aria-hidden="true" />
+          {label}
+        </>
+      )}
     </NavLink>
   )
 }

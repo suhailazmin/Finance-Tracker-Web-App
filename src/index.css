@@ -174,3 +174,83 @@
     radial-gradient(1200px 380px at 60% -180px, color-mix(in oklab, var(--backdrop-wash) 80%, transparent), transparent 70%),
     var(--background);
 }
+
+/* ---------- Motion ----------
+   Small, quick movements that show what changed: pages rise in, bars fill, new rows light up.
+   All of it is skipped when the phone or computer asks for reduced motion. */
+:root {
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+}
+@keyframes bar-grow {
+  from { width: 0; }
+}
+@keyframes row-in {
+  from { opacity: 0; transform: translateX(-10px); }
+}
+@keyframes row-flash {
+  from { background-color: color-mix(in oklab, var(--brand-orange) 30%, transparent); }
+}
+@keyframes pop {
+  40% { transform: scale(1.25) translateY(-2px); }
+}
+@keyframes float {
+  50% { transform: translateY(-5px); }
+}
+@keyframes wiggle {
+  20% { transform: rotate(-14deg) scale(1.08); }
+  45% { transform: rotate(10deg) scale(1.08); }
+  70% { transform: rotate(-5deg); }
+}
+@keyframes confetti-fall {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+  80% { opacity: 1; }
+  to { transform: translate3d(var(--dx), 105vh, 0) rotate(var(--spin)); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* each section of a page rises in, one after another. "backwards" so no transform is left
+     behind once it ends (a leftover transform would trap position: fixed children) */
+  .page-enter > * > * {
+    animation: rise 0.5s var(--ease-out-soft) backwards;
+  }
+  .page-enter > * > :nth-child(2) { animation-delay: 50ms; }
+  .page-enter > * > :nth-child(3) { animation-delay: 100ms; }
+  .page-enter > * > :nth-child(4) { animation-delay: 150ms; }
+  .page-enter > * > :nth-child(5) { animation-delay: 200ms; }
+  .page-enter > * > :nth-child(n + 6) { animation-delay: 250ms; }
+
+  /* progress bars fill from empty, then slide when the amount changes */
+  .bar-fill {
+    animation: bar-grow 0.9s var(--ease-out-soft) 0.15s backwards;
+    transition: width 0.6s var(--ease-out-soft);
+  }
+
+  /* a transaction you just added slides in and glows orange for a moment */
+  .row-new {
+    animation:
+      row-in 0.45s var(--ease-out-soft) backwards,
+      row-flash 2.4s ease-out;
+  }
+
+  /* the tab you switch to gives a little hop */
+  .tab-pop {
+    animation: pop 0.4s var(--ease-out-soft);
+  }
+
+  /* the dashboard squirrel bobs gently, and wiggles when tapped */
+  .mascot {
+    animation: float 5s ease-in-out infinite;
+  }
+  .mascot.wiggle {
+    animation: wiggle 0.6s ease-in-out;
+  }
+
+  .confetti-piece {
+    position: absolute;
+    top: -16px;
+    animation: confetti-fall var(--fall) cubic-bezier(0.25, 0.6, 0.45, 1) var(--delay) forwards;
+  }
+}
