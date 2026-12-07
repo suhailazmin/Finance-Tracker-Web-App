@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balancesOf, netWorthOf } from './accounts'
+import { balanceDate, balancesOf, netWorthOf } from './accounts'
 import { flowOf, totalsOf } from './totals'
 import type { Account } from './types'
 
@@ -79,5 +79,38 @@ describe('transfers between accounts in totals', () => {
     const t = { type: 'expense' as const, category_id: null, amount: 500, to_account_id: 'asb' }
     expect(flowOf(t, kinds)).toBe('transfer-out')
     expect(totalsOf([t, { type: 'expense', category_id: null, amount: 80 }], kinds)).toMatchObject({ expenses: 80, transfersOut: 500 })
+  })
+})
+
+describe('balanceDate', () => {
+  const today = '2026-12-07'
+  const maybank = account('maybank', 'bank', 148.56, '2026-12-02')
+
+  it('uses today for a new account, unless a date is picked', () => {
+    expect(balanceDate(undefined, 500, null, today)).toBe(today)
+    expect(balanceDate(undefined, 500, '2026-12-01', today)).toBe('2026-12-01')
+  })
+
+  it('keeps the old date while the balance is unchanged', () => {
+    expect(balanceDate(maybank, 148.56, null, today)).toBe('2026-12-02')
+  })
+
+  it('moves to today when the balance changes, and back when it is put back', () => {
+    expect(balanceDate(maybank, 385.9, null, today)).toBe(today)
+    expect(balanceDate(maybank, 148.56, null, today)).toBe('2026-12-02')
+  })
+
+  it('treats a sign change (overdrawn, or a card owed) as a new balance', () => {
+    expect(balanceDate(maybank, -148.56, null, today)).toBe(today)
+  })
+
+  it('lets a picked date win', () => {
+    expect(balanceDate(maybank, 385.9, '2026-12-05', today)).toBe('2026-12-05')
+    expect(balanceDate(maybank, 148.56, '2026-12-05', today)).toBe('2026-12-05')
+  })
+
+  it('compares to the sen, so a balance stored as text still matches', () => {
+    const fromDb = { ...maybank, opening_balance: '148.56' as unknown as number }
+    expect(balanceDate(fromDb, 148.56, null, today)).toBe('2026-12-02')
   })
 })

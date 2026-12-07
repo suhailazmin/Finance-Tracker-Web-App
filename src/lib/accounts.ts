@@ -42,7 +42,23 @@ export function balancesOf(accounts: Pick<Account, 'id' | 'opening_balance' | 'o
   return balances
 }
 
-export type NetWorth = { assets: number; owed: number; netWorth: number }
+// The "As of" date for the account form. A balance typed in is what the bank app shows today,
+// so changing it moves the date to today: otherwise every transaction since the old date would
+// be counted on top of a balance that already includes them. A date the user picks always wins,
+// and putting the balance back as it was restores the old date.
+export function balanceDate(
+  initial: Pick<Account, 'opening_balance' | 'opening_date'> | undefined,
+  balance: number,
+  picked: string | null,
+  today: string,
+): string {
+  if (picked) return picked
+  if (!initial) return today
+  const sen = (n: number) => Math.round(Number(n) * 100)
+  return sen(balance) === sen(initial.opening_balance) ? initial.opening_date : today
+}
+
+export type NetWorth ={ assets: number; owed: number; netWorth: number }
 
 // Everything you have minus everything you owe (archived accounts left out)
 export function netWorthOf(accounts: Pick<Account, 'id' | 'archived'>[], balances: Map<string, number>): NetWorth {
