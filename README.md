@@ -159,6 +159,14 @@ Every pull request runs the tests, lint and a production build on GitHub Actions
 
 [`vercel.json`](vercel.json) sends every path except `/api/` to `index.html`, so routes like `/budgets` still work when you refresh the page. When a new version is deployed, open copies of the app show a **Reload** prompt instead of refreshing mid-task.
 
+### Branches: `staging` and `main`
+
+- **`main` is the live app.** Every merge into it goes to production on Vercel.
+- **`staging` is for trying things first.** Changes go into `staging` through pull requests, and Vercel deploys it to its own address: `finance-tracker-web-app-2msr-git-staging-azmin.vercel.app`. Branch addresses are behind Vercel sign-in, so only you can open them.
+- **To publish,** open a pull request from `staging` into `main` and merge it.
+
+Staging uses the **same Supabase project** as the live app, so anything you add or delete there changes your real data. For Google sign-in on staging, add `https://finance-tracker-web-app-2msr-git-staging-azmin.vercel.app/**` to Supabase's **Redirect URLs**; email sign-in works without it.
+
 ### Keeping the free Supabase project awake
 
 Supabase pauses free projects after about a week without activity. The workflow in [`.github/workflows/keep-supabase-awake.yml`](.github/workflows/keep-supabase-awake.yml) runs a tiny read-only query every Monday and Thursday so that doesn't happen. It needs two repository secrets, **Settings → Secrets and variables → Actions**: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. If a run fails, GitHub emails you, which usually means the project was paused. Restore it from the Supabase dashboard.
