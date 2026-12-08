@@ -25,7 +25,6 @@ type Props = {
 
 // Everything about one transaction: a bottom sheet on phones, a centred dialog on larger screens
 export default function TransactionDetails({ transaction: t, category, accountText, goalName, merchant, onOpenChange, onEdit, onDelete }: Props) {
-  const pending = t?.source === 'pending'
   // the category decides whether it counts as a transfer or refund
   const look = t ? amountLook(t, category ? kindsOf([category]) : new Map()) : null
   return (
@@ -70,12 +69,12 @@ export default function TransactionDetails({ transaction: t, category, accountTe
                 {goalName && <Row label="Savings goal">{t.type === 'income' ? `Taken from ${goalName}` : `Counts towards ${goalName}`}</Row>}
                 <Row label="Date">{format(parseISO(t.date), 'd MMM yyyy')}</Row>
                 <Row label="Source">{sourceText(t.source)}</Row>
+                {t.sync_error && <Row label="Couldn’t sync">{t.sync_error}</Row>}
                 {t.created_at && <Row label="Added on">{format(parseISO(t.created_at), 'd MMM yyyy, h:mm a')}</Row>}
               </dl>
 
               <div className="mt-5 flex flex-wrap items-center gap-2">
-                {/* queued offline entries can't be edited until they've synced */}
-                <Button onClick={onEdit} disabled={pending}>
+                <Button onClick={onEdit}>
                   <Pencil /> Edit
                 </Button>
                 <Button variant="outline" onClick={onDelete} className="text-destructive hover:bg-destructive/10 hover:text-destructive">

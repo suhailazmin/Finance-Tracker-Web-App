@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { format, isThisYear, parseISO } from 'date-fns'
-import { CloudOff, Pencil, Repeat, Trash2 } from 'lucide-react'
+import { CloudAlert, CloudOff, Pencil, Repeat, Trash2 } from 'lucide-react'
 import CategoryIcon from './CategoryIcon'
 import TransactionDetails from './TransactionDetails'
 import TransactionForm from './TransactionForm'
@@ -125,11 +125,16 @@ export default function TransactionList({ transactions, categories, accounts = [
                           )}
                           {t.to_account_id ? 'Transfer' : (category?.name ?? 'Uncategorized')}
                           {accountText(t) && <span className="truncate"> · {accountText(t)}</span>}
-                          {t.source === 'pending' && (
-                            <span className="ml-1 inline-flex items-center gap-1 font-semibold text-brand-orange-ink">
-                              <CloudOff className="size-3 shrink-0" aria-hidden="true" /> Waiting to sync
-                            </span>
-                          )}
+                          {t.source === 'pending' &&
+                            (t.sync_error ? (
+                              <span className="ml-1 inline-flex items-center gap-1 font-semibold text-destructive" title={t.sync_error}>
+                                <CloudAlert className="size-3 shrink-0" aria-hidden="true" /> Couldn’t sync: edit or delete it
+                              </span>
+                            ) : (
+                              <span className="ml-1 inline-flex items-center gap-1 font-semibold text-brand-orange-ink">
+                                <CloudOff className="size-3 shrink-0" aria-hidden="true" /> Waiting to sync
+                              </span>
+                            ))}
                         </p>
                       </div>
                       <p className={`text-sm font-extrabold whitespace-nowrap ${look.className}`} title={look.label}>
@@ -138,11 +143,9 @@ export default function TransactionList({ transactions, categories, accounts = [
                       </p>
                     </button>
                     <div className="flex">
-                      {/* queued offline entries can't be edited until they've synced */}
                       <Button
                         variant="ghost"
                         size="icon"
-                        disabled={t.source === 'pending'}
                         onClick={() => setEditingId(t.id)}
                         aria-label={`Edit ${t.description}`}
                         title="Edit"
