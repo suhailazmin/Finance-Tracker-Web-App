@@ -4,15 +4,17 @@ import type { RecurringTransaction, Transaction } from './types'
 import { sumRM, toSen } from './money'
 
 // Month-end spending forecast:
-//   spent so far
-// + everyday spending rate × days left   (rate excludes recurring bills, so rent isn't "every day")
+//   spent so far (after refunds)
+// + everyday spending rate × days left   (rate excludes recurring bills, so rent isn't "every day",
+//                                         and refunds, so money back once isn't repeated daily)
 // + recurring expenses not yet added this month
 // Only meaningful for the current month.
 
 export type Forecast = {
   spent: number
-  everydaySpent: number // spent so far on everyday things (not recurring bills)
+  everydaySpent: number // spent so far on everyday things (not recurring bills, before refunds)
   recurringSpent: number // recurring bills already added this month
+  refunds: number // money back this month, taken off once (from forTotals: negative expenses)
   everydayRate: number // RM per day, excluding recurring bills
   everydayRest: number // expected everyday spending for the rest of the month
   upcomingRecurring: number // recurring expenses still to come this month
@@ -43,7 +45,9 @@ export function forecastMonth(
   const inScope = (catId: string | null) => categoryId === undefined || catId === categoryId
   const expenses = transactions.filter((t) => t.type === 'expense' && inScope(t.category_id))
   const spent = sumRM(expenses.map((t) => t.amount))
-  const everyday = expenses.filter((t) => t.source !== 'recurring')
+  // refunds arrive as negative expenses: they lower what's spent, once
+  const refunds = -sumRM(expenses.filter((t) => t.amount < 0).map((t) => t.amount))
+  const everyday = expenses.filter((t) => t.source !== 'recurring' && t.amount > 0)
   const everydaySpent = sumRM(everyday.map((t) => t.amount))
 
   const daysElapsed = today.getDate()
@@ -86,7 +90,8 @@ export function forecastMonth(
   return {
     spent,
     everydaySpent,
-    recurringSpent: sumRM([spent, -everydaySpent]),
+    recurringSpent: sumRM([spent, refunds, -everydaySpent]),
+    refunds,
     everydayRate,
     everydayRest,
     upcomingRecurring,

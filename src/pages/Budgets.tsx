@@ -14,7 +14,7 @@ import { useCategories } from '../hooks/useCategories'
 import { useRecurring } from '../hooks/useRecurring'
 import { useTransactions } from '../hooks/useTransactions'
 import { monthProgress, spentByCategory } from '../lib/budget'
-import { forTotals, kindsOf } from '../lib/totals'
+import { countsAsTransfer, forTotals, kindsOf } from '../lib/totals'
 import { forecastMonth, isCurrentMonth } from '../lib/forecast'
 import { formatRM } from '../lib/format'
 import type { Budget, Category } from '../lib/types'
@@ -35,7 +35,7 @@ export default function Budgets() {
   // transfers aren't spending and can't have a budget; refunds lower spending (src/lib/totals.ts)
   const kinds = kindsOf(categories)
   const transactions = forTotals(monthTransactions, kinds)
-  const recurring = allRecurring.filter((r) => !r.category_id || kinds.get(r.category_id) !== 'transfer')
+  const recurring = allRecurring.filter((r) => !countsAsTransfer(r, kinds))
   // month-end forecast per category, only for the month we're in
   const projectedFor = (categoryId: string) =>
     isCurrentMonth(month, today) ? forecastMonth(transactions, recurring, today, categoryId).projected : undefined

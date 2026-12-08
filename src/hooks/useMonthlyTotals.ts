@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 import { addMonths, endOfMonth, format, parseISO, startOfMonth } from 'date-fns'
 import { supabase } from '../lib/supabase'
 import { beginLoad, useRefreshVersion } from '../lib/refresh'
-import { addRM } from '../lib/money'
 import { friendlyError } from '../lib/errors'
-import { flowOf, type Kinds } from '../lib/totals'
+import { monthlyTotalsOf, type Kinds } from '../lib/totals'
 import type { CategoryKind, TransactionType } from '../lib/types'
 
 export type MonthTotal = {
@@ -39,24 +38,11 @@ export function useMonthlyTotals(month: Date, count = 6) {
       .then(({ data, error }) => {
         done()
         if (ignore) return
-        const totals: MonthTotal[] = Array.from({ length: count }, (_, i) => ({
-          month: format(addMonths(parseISO(from), i), 'yyyy-MM'),
-          income: 0,
-          expenses: 0,
-        }))
-        const byMonth = new Map(totals.map((t) => [t.month, t]))
-        for (const row of (data ?? []) as unknown as Row[]) {
-          const bucket = byMonth.get(String(row.date).slice(0, 7))
-          if (!bucket) continue
-          const kinds: Kinds = new Map(row.category_id ? [[row.category_id, row.categories?.kind ?? 'normal']] : [])
-          const flow = flowOf(row, kinds)
-          const amount = Number(row.amount)
-          if (flow === 'income') bucket.income = addRM(bucket.income, amount)
-          else if (flow === 'spending') bucket.expenses = addRM(bucket.expenses, amount)
-          else if (flow === 'refund') bucket.expenses = addRM(bucket.expenses, -amount)
-          // transfers in and out count as neither
-        }
-        setResult({ key, totals, error: friendlyError(error) })
+        const rows = ((data ?? []) as unknown as Row[]).map((r) => ({ ...r, amount: Number(r.amount) }))
+        // each row brings its category's kind, so transfers and refunds count as on the dashboard
+        const kinds: Kinds = new Map(rows.filter((r) => r.category_id).map((r) => [r.category_id!, r.categories?.kind ?? 'normal']))
+        const months = Array.from({ length: count }, (_, i) => format(addMonths(parseISO(from), i), 'yyyy-MM'))
+        setResult({ key, totals: monthlyTotalsOf(rows, kinds, months), error: friendlyError(error) })
       })
     return () => {
       ignore = true

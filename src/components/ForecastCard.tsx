@@ -21,7 +21,7 @@ type Props = {
 // people make decisions with it: which days were used, everyday spending vs recurring bills, and
 // what can throw it off (too few days, one big purchase).
 export default function ForecastCard({ forecast, month, income, previousExpenses, previousName, className }: Props) {
-  const { spent, projected, everydaySpent, recurringSpent, everydayRate, everydayRest, upcomingRecurring, upcoming, daysElapsed, daysLeft, early, oneOff } =
+  const { spent, projected, everydaySpent, recurringSpent, refunds, everydayRate, everydayRest, upcomingRecurring, upcoming, daysElapsed, daysLeft, early, oneOff } =
     forecast
   const stillToCome = everydayRest + upcomingRecurring
   const scale = Math.max(projected, income, 1)
@@ -134,6 +134,7 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
           </Line>
         )}
         {recurringSpent > 0 && <Line label="Recurring bills already added">{formatRM(recurringSpent)}</Line>}
+        {refunds > 0 && <Line label="Refunds, taken off once">−{formatRM(refunds)}</Line>}
         {upcomingRecurring > 0 && (
           <Line label="Recurring bills still to come">
             {formatRM(upcomingRecurring)} · {upcomingNames}

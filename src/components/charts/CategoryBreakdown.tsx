@@ -3,7 +3,8 @@ import { format } from 'date-fns'
 import { chartColors } from '../../lib/chartTheme'
 import { formatRM } from '../../lib/format'
 import type { Category, Transaction } from '../../lib/types'
-import { addRM, sumRM } from '../../lib/money'
+import { sumRM } from '../../lib/money'
+import { spendingByCategory } from '../../lib/totals'
 
 // month: when given, each row links to that category's transactions for the month
 type Props = { transactions: Transaction[]; categories: Category[]; month?: Date }
@@ -14,12 +15,7 @@ const formatShare = (share: number) => (share > 0 && share < 0.005 ? '<1%' : `${
 // Ranked horizontal bars: one hue for magnitude, the category's own colour only as a key dot
 export default function CategoryBreakdown({ transactions, categories, month }: Props) {
   const categoryById = new Map(categories.map((c) => [c.id, c]))
-  const totals = new Map<string, number>()
-  for (const t of transactions) {
-    if (t.type !== 'expense' || t.amount <= 0) continue // refunds (negative) aren't a category's spending
-    const key = t.category_id ?? ''
-    totals.set(key, addRM(totals.get(key) ?? 0, t.amount))
-  }
+  const totals = spendingByCategory(transactions) // refunds lower expenses, not one category
 
   const rows = [...totals]
     .map(([id, amount]) => ({ id, amount, category: categoryById.get(id) }))
