@@ -77,7 +77,7 @@ export default function Layout() {
     void flushOutbox()
 
     async function onOnline() {
-      const sent = await flushOutbox()
+      const { sent } = await flushOutbox()
       if (sent === 0) await refreshAll() // flushOutbox already refreshed if it sent something
       toast.success('Back online', {
         description: sent ? `Added ${sent} transaction${sent === 1 ? '' : 's'} you saved offline.` : 'Showing the latest data.',
@@ -93,6 +93,22 @@ export default function Layout() {
       window.removeEventListener('offline', onOffline)
     }
   }, [])
+
+  // A patchy connection doesn't always fire "online", so while anything is waiting, try again
+  // when the app comes back into view and every 30 seconds
+  const waiting = pending.some((p) => !p.error)
+  useEffect(() => {
+    if (!waiting) return
+    const retry = () => {
+      if (navigator.onLine && document.visibilityState === 'visible') void flushOutbox()
+    }
+    document.addEventListener('visibilitychange', retry)
+    const timer = setInterval(retry, 30_000)
+    return () => {
+      document.removeEventListener('visibilitychange', retry)
+      clearInterval(timer)
+    }
+  }, [waiting])
   const email = session?.user.email ?? ''
   const { pathname } = useLocation()
   const moreActive = moreLinks.some((l) => pathname.startsWith(l.to))

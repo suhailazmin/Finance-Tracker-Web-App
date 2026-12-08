@@ -68,7 +68,7 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 
 ### On your phone
 - **Installable**: add it to the Home Screen and it opens full screen with a splash screen and a floating tab bar. Every page is reachable from the tab bar, under **More**
-- **Offline**: opens instantly with no signal and shows your last-loaded data. Transactions you add offline are saved on the phone and sync when you're back online
+- **Offline**: opens instantly with no signal and shows your last-loaded data. Transactions you add offline are saved on the phone and sync when you're back online. You can edit or delete them before they sync, and a sync that's cut off part-way carries on next time without adding anything twice
 - **Made for thumbs**: on phones every button and field is at least 40px tall, and form fields use 16px text so iPhones don't zoom in when you tap them
 - **Pull to refresh**, and pages that load quickly, because each page downloads only when it's opened
 

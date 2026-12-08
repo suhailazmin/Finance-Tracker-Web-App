@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import { isOfflineError } from '../lib/online'
-import { PENDING_PREFIX, pendingAsTransaction, queueTransaction, removePending, restorePending, usePending } from '../lib/outbox'
+import { flushOutbox, PENDING_PREFIX, pendingAsTransaction, queueTransaction, removePending, restorePending, syncKey, updatePending, usePending } from '../lib/outbox'
 import { deleteWithUndo, UNDO_MS } from '../lib/undo'
 import { beginLoad, useRefreshVersion } from '../lib/refresh'
 import type { Transaction, TransactionInput } from '../lib/types'
@@ -56,12 +56,19 @@ export function useTransactions(month: Date) {
   const refresh = () => setVersion((v) => v + 1)
 
   async function add(input: TransactionInput) {
-    const { error } = await supabase.from('transactions').insert(input)
+    // one id from the first attempt: if this reaches the database but the reply is lost, sending
+    // it again later updates the same row instead of adding a second one (lib/outbox.ts)
+    const id = crypto.randomUUID()
+    const { error } = await supabase.from('transactions').insert({ ...input, import_hash: syncKey(id) })
     if (error && isOfflineError(error)) {
       // no connection: keep it on this device and send it when we're back online
-      await queueTransaction(input)
+      const { kept } = await queueTransaction(input, id)
       markJustAdded(input)
-      toast('Saved on this device', { description: 'It will be added to Monetra when you’re back online.' })
+      toast('Saved on this device', {
+        description: kept
+          ? 'It will be added to Monetra when you’re back online.'
+          : 'This device’s storage is full, so keep Monetra open until you’re back online.',
+      })
       return undefined
     }
     if (!error) {
@@ -73,6 +80,13 @@ export function useTransactions(month: Date) {
   }
 
   async function update(id: string, input: TransactionInput) {
+    if (id.startsWith(PENDING_PREFIX)) {
+      // not sent yet: change it on this device; the latest version is what gets sent
+      if (!updatePending(id.slice(PENDING_PREFIX.length), input)) return 'It has just been sent. Refresh and edit it again.'
+      toast.success('Changes saved on this device', { description: `${formatRM(input.amount)} · ${input.description}` })
+      if (navigator.onLine) void flushOutbox()
+      return undefined
+    }
     const { error } = await supabase.from('transactions').update(input).eq('id', id)
     if (!error) {
       refresh()
@@ -85,9 +99,21 @@ export function useTransactions(month: Date) {
   async function remove(id: string, detail?: string, title = 'Transaction deleted') {
     if (id.startsWith(PENDING_PREFIX)) {
       // not sent yet: drop it from the queue, and Undo puts it back
+      // (an earlier send may have arrived, so it's deleted from the database too)
       const item = removePending(id.slice(PENDING_PREFIX.length))
       if (item) {
-        toast(title, { description: detail, duration: UNDO_MS, action: { label: 'Undo', onClick: () => restorePending(item) } })
+        toast(title, {
+          description: detail,
+          duration: UNDO_MS,
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              restorePending(item)
+              if (navigator.onLine) void flushOutbox()
+            },
+          },
+        })
+        if (navigator.onLine) void flushOutbox()
       }
       return undefined
     }
