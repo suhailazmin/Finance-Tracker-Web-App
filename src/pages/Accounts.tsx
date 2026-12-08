@@ -263,7 +263,7 @@ function AccountRow({
           icon={Trash2}
           destructive
           title={`Delete ${account.name}?`}
-          description="Its transactions stay, just without an account. To keep its history in balances, archive it instead."
+          description="Its transactions stay, just without an account, and transfers still count as transfers, not spending. To keep its history in balances, archive it instead."
           confirmLabel="Delete account"
           onConfirm={onRemove}
         />

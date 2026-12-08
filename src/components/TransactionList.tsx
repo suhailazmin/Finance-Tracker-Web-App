@@ -31,9 +31,12 @@ export default function TransactionList({ transactions, categories, accounts = [
   const categoryById = new Map(categories.map((c) => [c.id, c]))
   const kinds = kindsOf(categories)
   const accountName = (id: string | null | undefined) => (id ? accounts.find((a) => a.id === id)?.name : undefined)
-  // "Maybank → ASB" for a transfer, otherwise the account it's from
+  // "Maybank → ASB" for a transfer, otherwise the account it's from. A transfer with no "from"
+  // account came from one that was deleted since.
   const accountText = (t: Transaction) =>
-    t.to_account_id ? `${accountName(t.account_id) ?? 'Account'} → ${accountName(t.to_account_id) ?? 'Account'}` : accountName(t.account_id)
+    t.to_account_id
+      ? `${t.account_id ? (accountName(t.account_id) ?? 'Account') : 'Deleted account'} → ${accountName(t.to_account_id) ?? 'Account'}`
+      : accountName(t.account_id)
   const categoryOf = (t: Transaction) => (t.category_id ? categoryById.get(t.category_id) : undefined)
 
   // the row you just added lights up (index.css "Motion"). Once a row is picked it keeps the

@@ -121,8 +121,9 @@ export default function TransactionForm({ categories, accounts = [], goals = [],
       description: description.trim(),
       amount: Number(cleanAmount),
       category_id: categoryId || null,
-      // only sent when you have accounts, so saving works before the accounts migration
-      ...(accounts.length ? { account_id: accountChoice || null } : {}),
+      // only sent when you have accounts, so saving works before the accounts migration. A transfer's
+      // accounts aren't shown here, so editing one leaves them as they are.
+      ...(accounts.length && !initial?.to_account_id ? { account_id: accountChoice || null } : {}),
       // only sent when a goal is (or was) picked, so saving works before the goal-links migration
       ...(goalShown && (goalId || initial?.goal_id) ? { goal_id: goalId || null } : {}),
     })
