@@ -1,5 +1,5 @@
-import { sumRM } from './money'
-import type { Category, CategoryKind, Transaction } from './types'
+import { addRM, sumRM } from './money'
+import type { Category, CategoryKind, RecurringTransaction, Transaction } from './types'
 
 // One place that decides how a transaction counts, so every total in the app agrees:
 // transfers between your own accounts aren't spending or income, and refunds lower spending
@@ -11,9 +11,12 @@ export type Kinds = Map<string, CategoryKind>
 
 export const kindsOf = (categories: Pick<Category, 'id' | 'kind'>[]): Kinds => new Map(categories.map((c) => [c.id, c.kind ?? 'normal']))
 
-export function flowOf(t: Pick<Transaction, 'type' | 'category_id' | 'to_account_id'>, kinds: Kinds): Flow {
+export function flowOf(t: Pick<Transaction, 'type' | 'category_id' | 'to_account_id' | 'goal_id'>, kinds: Kinds): Flow {
   // money moved from one of your accounts to another
   if (t.to_account_id) return 'transfer-out'
+  // money put into (or taken out of) a savings goal, whatever its category says now: a goal's
+  // progress counts it as saved, so it mustn't count as spending or income too
+  if (t.goal_id) return t.type === 'income' ? 'transfer-in' : 'transfer-out'
   const kind = (t.category_id && kinds.get(t.category_id)) || 'normal'
   if (kind === 'transfer') return t.type === 'income' ? 'transfer-in' : 'transfer-out'
   if (kind === 'refund' && t.type === 'income') return 'refund'
@@ -81,3 +84,46 @@ export function amountLook(t: Pick<Transaction, 'type' | 'category_id' | 'to_acc
       return { flow, sign: '−', className: 'text-foreground', label: 'Expense' }
   }
 }
+
+// "Spending by category": each category's purchases in the month, from forTotals output. Refunds
+// (negative there) lower the month's expenses but aren't any one category's spending, so they're
+// left out here. '' is Uncategorized.
+export function spendingByCategory(counted: Pick<Transaction, 'type' | 'amount' | 'category_id'>[]): Map<string, number> {
+  const totals = new Map<string, number>()
+  for (const t of counted) {
+    if (t.type !== 'expense' || t.amount <= 0) continue
+    const key = t.category_id ?? ''
+    totals.set(key, addRM(totals.get(key) ?? 0, t.amount))
+  }
+  return totals
+}
+
+// The daily spending chart: purchases per day (yyyy-MM-dd), from forTotals output, refunds left out
+// as in spendingByCategory
+export function spendingByDay(counted: Pick<Transaction, 'type' | 'amount' | 'date'>[]): Map<string, number> {
+  const byDate = new Map<string, number>()
+  for (const t of counted) {
+    if (t.type === 'expense' && t.amount > 0) byDate.set(t.date, addRM(byDate.get(t.date) ?? 0, t.amount))
+  }
+  return byDate
+}
+
+// The 6-month trend and "vs last month": totalsOf for each month (yyyy-MM), so every month is
+// worked out exactly like the dashboard's own totals
+export function monthlyTotalsOf<T extends Pick<Transaction, 'type' | 'category_id' | 'amount' | 'to_account_id' | 'date'>>(
+  transactions: T[],
+  kinds: Kinds,
+  months: string[]
+): { month: string; income: number; expenses: number }[] {
+  const byMonth = new Map<string, T[]>(months.map((m) => [m, []]))
+  for (const t of transactions) byMonth.get(String(t.date).slice(0, 7))?.push(t)
+  return months.map((month) => {
+    const { income, expenses } = totalsOf(byMonth.get(month) ?? [], kinds)
+    return { month, income, expenses }
+  })
+}
+
+// A recurring item that moves money to your own accounts rather than paying a bill
+// (a transfer category, or linked to a savings goal), so the forecast and Recurring don't treat it as a bill
+export const countsAsTransfer = (r: Pick<RecurringTransaction, 'category_id' | 'goal_id'>, kinds: Kinds) =>
+  Boolean(r.goal_id) || Boolean(r.category_id && kinds.get(r.category_id) === 'transfer')

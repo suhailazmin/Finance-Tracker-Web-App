@@ -148,7 +148,7 @@ Open http://localhost:5173 and create an account.
 | `npm run build` | Type-check and build for production into `dist/`, including the service worker |
 | `npm run preview` | Serve the production build locally. Use this to try offline mode |
 | `npm run lint` | Lint with Oxlint |
-| `npm test` | Run the tests for the money maths: budgets, goal plans, auto-categorize rules and forecasts (`npm run test:watch` reruns them as you edit) |
+| `npm test` | Run the tests for the money maths: budgets, goal plans, auto-categorize rules, forecasts, offline sync, and a check that every total, chart, budget, forecast, balance and goal agrees across thousands of random months (`npm run test:watch` reruns them as you edit) |
 
 Every pull request runs the tests, lint and a production build on GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 

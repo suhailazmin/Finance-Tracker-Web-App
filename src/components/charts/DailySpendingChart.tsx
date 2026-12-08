@@ -6,7 +6,7 @@ import { useAmountsHidden } from '../../lib/privacy'
 import { useTheme } from '../../lib/theme'
 import type { Transaction } from '../../lib/types'
 import { ChartTooltip, TableView } from './ChartParts'
-import { addRM } from '../../lib/money'
+import { spendingByDay } from '../../lib/totals'
 
 type Row = { date: string; day: string; label: string; amount: number }
 
@@ -14,10 +14,7 @@ export default function DailySpendingChart({ transactions, month }: { transactio
   // redraw when "hide amounts" changes, so the axis labels update too
   const hidden = useAmountsHidden()
   const { dark } = useTheme()
-  const byDate = new Map<string, number>()
-  for (const t of transactions) {
-    if (t.type === 'expense' && t.amount > 0) byDate.set(t.date, addRM(byDate.get(t.date) ?? 0, t.amount))
-  }
+  const byDate = spendingByDay(transactions)
 
   const data: Row[] = eachDayOfInterval({ start: startOfMonth(month), end: endOfMonth(month) }).map((d) => {
     const date = format(d, 'yyyy-MM-dd')

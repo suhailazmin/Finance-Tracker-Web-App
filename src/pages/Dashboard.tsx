@@ -48,7 +48,7 @@ import { buildPriorities } from '../lib/priorities'
 import { dueToConfirm } from '../lib/recurring'
 import { formatRM } from '../lib/format'
 import { sumRM } from '../lib/money'
-import { forTotals, kindsOf, totalsOf } from '../lib/totals'
+import { countsAsTransfer, forTotals, kindsOf, totalsOf } from '../lib/totals'
 
 // The chart library is the heaviest part of the dashboard, so the charts load just after
 // the page appears (the surplus and tiles show first)
@@ -73,7 +73,7 @@ export default function Dashboard() {
   // (src/lib/totals.ts); lists still show every transaction as it is
   const kinds = kindsOf(categories)
   const counted = forTotals(transactions, kinds)
-  const countedRecurring = recurring.filter((r) => !r.category_id || kinds.get(r.category_id) !== 'transfer')
+  const countedRecurring = recurring.filter((r) => !countsAsTransfer(r, kinds))
   const { income, expenses, surplus, refunds, transfersOut } = totalsOf(transactions, kinds)
   const previous = totals.at(-2)
   const previousName = format(addMonths(month, -1), 'MMMM')
