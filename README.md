@@ -68,7 +68,7 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 
 ### On your phone
 - **Installable**: add it to the Home Screen and it opens full screen with a splash screen and a floating tab bar. Every page is reachable from the tab bar, under **More**
-- **Offline**: opens instantly with no signal and shows your last-loaded data. Transactions you add offline are saved on the phone and sync when you're back online
+- **Offline**: opens instantly with no signal and shows your last-loaded data. Transactions you add offline are saved on the phone and sync when you're back online. You can edit or delete them before they sync, and a sync that's cut off part-way carries on next time without adding anything twice
 - **Made for thumbs**: on phones every button and field is at least 40px tall, and form fields use 16px text so iPhones don't zoom in when you tap them
 - **Pull to refresh**, and pages that load quickly, because each page downloads only when it's opened
 
@@ -109,9 +109,10 @@ In the Supabase dashboard, open **SQL Editor → New query**, paste in [`supabas
 
 - the tables (`categories`, `transactions`, `category_rules`, `budgets`, `savings_goals`, `recurring_transactions`)
 - row-level security, so each user only sees their own rows
+- links that stay within one user's records: a transaction, budget or rule can only point at your own category, account or savings goal
 - a trigger that gives every new user default categories and merchant rules
 
-> **Already set up from an older version?** Run [`supabase/migrations/20261127_recurring_transactions.sql`](supabase/migrations/20261127_recurring_transactions.sql) once to add recurring transactions. Until then, the Recurring page shows these steps and the rest of the app works as normal. Run [`supabase/migrations/20261130_more_default_categories.sql`](supabase/migrations/20261130_more_default_categories.sql) too, so new sign-ups start with the full category list, and [`supabase/migrations/20261201_category_kinds.sql`](supabase/migrations/20261201_category_kinds.sql) so categories can count as transfers or refunds (until then every category counts as plain spending or income). For accounts, goal-linked transfers and reminders, also run [`20261202_accounts.sql`](supabase/migrations/20261202_accounts.sql), [`20261203_goal_links.sql`](supabase/migrations/20261203_goal_links.sql) and [`20261204_reminders.sql`](supabase/migrations/20261204_reminders.sql); each page explains the step until it has run.
+> **Already set up from an older version?** Run [`supabase/migrations/20261127_recurring_transactions.sql`](supabase/migrations/20261127_recurring_transactions.sql) once to add recurring transactions. Until then, the Recurring page shows these steps and the rest of the app works as normal. Run [`supabase/migrations/20261130_more_default_categories.sql`](supabase/migrations/20261130_more_default_categories.sql) too, so new sign-ups start with the full category list, and [`supabase/migrations/20261201_category_kinds.sql`](supabase/migrations/20261201_category_kinds.sql) so categories can count as transfers or refunds (until then every category counts as plain spending or income). For accounts, goal-linked transfers and reminders, also run [`20261202_accounts.sql`](supabase/migrations/20261202_accounts.sql), [`20261203_goal_links.sql`](supabase/migrations/20261203_goal_links.sql) and [`20261204_reminders.sql`](supabase/migrations/20261204_reminders.sql); each page explains the step until it has run. Finally, run [`20261208_same_owner_links.sql`](supabase/migrations/20261208_same_owner_links.sql) so the database itself refuses links to another user's category, account or goal, and then [`20261208_transfers_survive_account_delete.sql`](supabase/migrations/20261208_transfers_survive_account_delete.sql) so deleting an account keeps its transfers counted as transfers.
 
 ### 3. Configure and run
 

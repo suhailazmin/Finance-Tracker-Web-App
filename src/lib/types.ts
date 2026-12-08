@@ -27,9 +27,10 @@ export type Transaction = {
   account_id?: string | null // which of your accounts it's from (or into, for income)
   to_account_id?: string | null // set on a transfer between two of your accounts: not spending or income
   goal_id?: string | null // a savings transfer that counts towards this goal
+  sync_error?: string // on this device only: why a transaction saved offline couldn't be added
 }
 
-export type TransactionInput = Omit<Transaction, 'id' | 'source' | 'created_at'>
+export type TransactionInput = Omit<Transaction, 'id' | 'source' | 'created_at' | 'sync_error'>
 
 export type AccountType = 'bank' | 'ewallet' | 'cash' | 'credit_card' | 'savings' | 'investment'
 

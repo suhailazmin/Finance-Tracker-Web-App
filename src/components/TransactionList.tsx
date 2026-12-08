@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { format, isThisYear, parseISO } from 'date-fns'
-import { CloudOff, Pencil, Repeat, Trash2 } from 'lucide-react'
+import { CloudAlert, CloudOff, Pencil, Repeat, Trash2 } from 'lucide-react'
 import CategoryIcon from './CategoryIcon'
 import TransactionDetails from './TransactionDetails'
 import TransactionForm from './TransactionForm'
@@ -31,9 +31,12 @@ export default function TransactionList({ transactions, categories, accounts = [
   const categoryById = new Map(categories.map((c) => [c.id, c]))
   const kinds = kindsOf(categories)
   const accountName = (id: string | null | undefined) => (id ? accounts.find((a) => a.id === id)?.name : undefined)
-  // "Maybank → ASB" for a transfer, otherwise the account it's from
+  // "Maybank → ASB" for a transfer, otherwise the account it's from. A transfer with no "from"
+  // account came from one that was deleted since.
   const accountText = (t: Transaction) =>
-    t.to_account_id ? `${accountName(t.account_id) ?? 'Account'} → ${accountName(t.to_account_id) ?? 'Account'}` : accountName(t.account_id)
+    t.to_account_id
+      ? `${t.account_id ? (accountName(t.account_id) ?? 'Account') : 'Deleted account'} → ${accountName(t.to_account_id) ?? 'Account'}`
+      : accountName(t.account_id)
   const categoryOf = (t: Transaction) => (t.category_id ? categoryById.get(t.category_id) : undefined)
 
   // the row you just added lights up (index.css "Motion"). Once a row is picked it keeps the
@@ -122,11 +125,16 @@ export default function TransactionList({ transactions, categories, accounts = [
                           )}
                           {t.to_account_id ? 'Transfer' : (category?.name ?? 'Uncategorized')}
                           {accountText(t) && <span className="truncate"> · {accountText(t)}</span>}
-                          {t.source === 'pending' && (
-                            <span className="ml-1 inline-flex items-center gap-1 font-semibold text-brand-orange-ink">
-                              <CloudOff className="size-3 shrink-0" aria-hidden="true" /> Waiting to sync
-                            </span>
-                          )}
+                          {t.source === 'pending' &&
+                            (t.sync_error ? (
+                              <span className="ml-1 inline-flex items-center gap-1 font-semibold text-destructive" title={t.sync_error}>
+                                <CloudAlert className="size-3 shrink-0" aria-hidden="true" /> Couldn’t sync: edit or delete it
+                              </span>
+                            ) : (
+                              <span className="ml-1 inline-flex items-center gap-1 font-semibold text-brand-orange-ink">
+                                <CloudOff className="size-3 shrink-0" aria-hidden="true" /> Waiting to sync
+                              </span>
+                            ))}
                         </p>
                       </div>
                       <p className={`text-sm font-extrabold whitespace-nowrap ${look.className}`} title={look.label}>
@@ -135,11 +143,9 @@ export default function TransactionList({ transactions, categories, accounts = [
                       </p>
                     </button>
                     <div className="flex">
-                      {/* queued offline entries can't be edited until they've synced */}
                       <Button
                         variant="ghost"
                         size="icon"
-                        disabled={t.source === 'pending'}
                         onClick={() => setEditingId(t.id)}
                         aria-label={`Edit ${t.description}`}
                         title="Edit"

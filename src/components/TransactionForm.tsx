@@ -62,7 +62,9 @@ export default function TransactionForm({ categories, accounts = [], goals = [],
   // Auto-categorization: only use a rule whose category fits the current type
   const rule = findRule(description, rules)
   const autoCategoryId = rule && options.some((c) => c.id === rule.category_id) ? rule.category_id : ''
-  const categoryId = chosenCategoryId ?? autoCategoryId
+  // a category deleted since (say, on another device) can't be saved: it counts as Uncategorized
+  const chosenExists = !chosenCategoryId || categories.length === 0 || categories.some((c) => c.id === chosenCategoryId)
+  const categoryId = (chosenExists ? chosenCategoryId : '') ?? autoCategoryId
   const isAuto = chosenCategoryId === null && autoCategoryId !== ''
   // a transfer (to savings, or back out of it) can count towards a goal
   const goalShown = goals.length > 0 && (categories.find((c) => c.id === categoryId)?.kind === 'transfer' || Boolean(initial?.goal_id))
@@ -121,10 +123,11 @@ export default function TransactionForm({ categories, accounts = [], goals = [],
       description: description.trim(),
       amount: Number(cleanAmount),
       category_id: categoryId || null,
-      // only sent when you have accounts, so saving works before the accounts migration
-      ...(accounts.length ? { account_id: accountChoice || null } : {}),
+      // only sent when you have accounts, so saving works before the accounts migration. A transfer's
+      // accounts aren't shown here, so editing one leaves them as they are.
+      ...(accounts.length && !initial?.to_account_id ? { account_id: accountChoice || null } : {}),
       // only sent when a goal is (or was) picked, so saving works before the goal-links migration
-      ...(goalShown && (goalId || initial?.goal_id) ? { goal_id: goalId || null } : {}),
+      ...(goalShown && (goalId || initial?.goal_id) ? { goal_id: goals.some((g) => g.id === goalId) ? goalId : null } : {}),
     })
     setSaving(false)
 

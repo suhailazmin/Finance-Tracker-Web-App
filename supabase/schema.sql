@@ -202,10 +202,10 @@ alter table transactions add column if not exists to_account_id uuid references 
 create index if not exists transactions_account_idx on transactions (account_id) where account_id is not null;
 create index if not exists transactions_to_account_idx on transactions (to_account_id) where to_account_id is not null;
 
--- a transfer goes from one account to a different one
+-- a transfer can't go from an account to itself; either side may be a deleted account
 alter table transactions drop constraint if exists transactions_transfer_check;
 alter table transactions add constraint transactions_transfer_check
-  check (to_account_id is null or (account_id is not null and account_id <> to_account_id));
+  check (account_id is null or to_account_id is null or account_id <> to_account_id);
 
 -- recurring items can be paid from (or into) an account too
 alter table recurring_transactions add column if not exists account_id uuid references accounts on delete set null;
@@ -245,3 +245,114 @@ create table if not exists sent_reminders (
 alter table sent_reminders enable row level security;
 drop policy if exists "read own" on sent_reminders;
 create policy "read own" on sent_reminders for select to authenticated using (auth.uid() = user_id);
+
+-- Links stay within one person's records (also in supabase/migrations/20261208_same_owner_links.sql):
+-- a transaction, recurring item, budget or rule can only point at a category, account or savings goal
+-- with the same user_id. Needs Postgres 15 or newer.
+
+-- Drop the old id-only links (whatever they're named) so they can be replaced
+do $$
+declare r record;
+begin
+  for r in
+    select conrelid::regclass as tbl, conname
+    from pg_constraint
+    where contype = 'f'
+      and conrelid in ('public.transactions'::regclass, 'public.recurring_transactions'::regclass,
+                       'public.category_rules'::regclass, 'public.budgets'::regclass)
+      and confrelid in ('public.categories'::regclass, 'public.accounts'::regclass, 'public.savings_goals'::regclass)
+  loop
+    execute format('alter table %s drop constraint %I', r.tbl, r.conname);
+  end loop;
+end $$;
+
+-- Let each linked table be referenced by (id, user_id)
+do $$
+declare t text;
+begin
+  foreach t in array array['categories', 'accounts', 'savings_goals']
+  loop
+    if not exists (select 1 from pg_constraint where conname = t || '_id_user_id_key') then
+      execute format('alter table %I add constraint %I unique (id, user_id)', t, t || '_id_user_id_key');
+    end if;
+  end loop;
+end $$;
+
+-- Deleting a category, account or goal still clears the link (only that column,
+-- never user_id) or, for budgets and rules, removes them, as before.
+alter table transactions
+  add constraint transactions_category_owner_fkey foreign key (category_id, user_id)
+    references categories (id, user_id) on delete set null (category_id),
+  add constraint transactions_account_owner_fkey foreign key (account_id, user_id)
+    references accounts (id, user_id) on delete set null (account_id),
+  add constraint transactions_to_account_owner_fkey foreign key (to_account_id, user_id)
+    references accounts (id, user_id) on delete set null (to_account_id),
+  add constraint transactions_goal_owner_fkey foreign key (goal_id, user_id)
+    references savings_goals (id, user_id) on delete set null (goal_id);
+
+alter table recurring_transactions
+  add constraint recurring_transactions_category_owner_fkey foreign key (category_id, user_id)
+    references categories (id, user_id) on delete set null (category_id),
+  add constraint recurring_transactions_account_owner_fkey foreign key (account_id, user_id)
+    references accounts (id, user_id) on delete set null (account_id),
+  add constraint recurring_transactions_goal_owner_fkey foreign key (goal_id, user_id)
+    references savings_goals (id, user_id) on delete set null (goal_id);
+
+alter table category_rules
+  add constraint category_rules_category_owner_fkey foreign key (category_id, user_id)
+    references categories (id, user_id) on delete cascade;
+
+alter table budgets
+  add constraint budgets_category_owner_fkey foreign key (category_id, user_id)
+    references categories (id, user_id) on delete cascade;
+
+-- Transfers survive deleting an account (also in supabase/migrations/20261208_transfers_survive_account_delete.sql):
+-- deleting the "from" account keeps the transfer with its "to" account; deleting the "to" account keeps it
+-- as a transfer out of the "from" account, under a transfer category.
+-- Runs just before an account is deleted, while its transfers still point at it. Runs as the owner
+-- so it can add the category, and only ever touches rows of the account's own user.
+create or replace function public.keep_transfers_on_account_delete()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  cat uuid;
+  candidate text;
+begin
+  -- the whole user is being deleted: nothing to keep
+  if not exists (select 1 from auth.users where id = old.user_id) then
+    return old;
+  end if;
+  if not exists (select 1 from transactions where user_id = old.user_id and to_account_id = old.id) then
+    return old;
+  end if;
+
+  select id into cat from categories
+    where user_id = old.user_id and type = 'expense' and kind = 'transfer'
+    order by (name = 'Own Account Transfer') desc, name
+    limit 1;
+  -- no transfer category yet: add one (the second name in case the first is taken by another kind)
+  foreach candidate in array array['Own Account Transfer', 'Transfers to deleted accounts']
+  loop
+    exit when cat is not null;
+    insert into categories (user_id, name, type, color, kind)
+      values (old.user_id, candidate, 'expense', '#0891b2', 'transfer')
+      on conflict (user_id, name) do nothing
+      returning id into cat;
+  end loop;
+
+  -- money still left the "from" account, so it's an expense from there
+  update transactions t set type = 'expense'
+    where t.user_id = old.user_id and t.to_account_id = old.id and t.type <> 'expense';
+  update transactions t set category_id = cat
+    where t.user_id = old.user_id and t.to_account_id = old.id
+      and not exists (select 1 from categories c where c.id = t.category_id and c.type = 'expense' and c.kind = 'transfer');
+  return old;
+end;
+$$;
+
+drop trigger if exists keep_transfers_on_account_delete on accounts;
+create trigger keep_transfers_on_account_delete
+  before delete on accounts
+  for each row execute function public.keep_transfers_on_account_delete();
