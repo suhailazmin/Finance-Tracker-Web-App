@@ -54,14 +54,14 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 
   Afterwards a **reconciliation** shows every line accounted for: imported, duplicates skipped, left out and unreadable, with the income and expenses imported. **Past imports** lists each statement, and a whole import can be removed (with Undo). Importing the same file twice never creates duplicates
 - **Recurring transactions**: salary, rent and bills are added every month automatically, or shown on the dashboard to confirm when the amount changes (like TNB). Missed months are caught up, and nothing is ever added twice
-- **Transfers and refunds counted correctly**: a category can count as a **transfer** (money moving between your own accounts: into savings, paying a credit card bill whose purchases you already record) so it isn't spending or income, or as a **refund** so it lowers spending instead of looking like income. Savings & Investments, Credit Card Payment, Own Account Transfer and Transfer from Savings are transfers by default, and Refund is a refund. Every total, budget, chart and the forecast follow the same rules (`src/lib/totals.ts`)
+- **Transfers and refunds counted correctly**: a category can count as a **transfer** (money moving between your own accounts: into savings, paying a credit card bill whose purchases you already record) so it isn't spending or income, or as a **refund** so it lowers spending instead of looking like income. Savings & Investments, Credit Card Payment, Own Account Transfer and Transfer from Savings are transfers by default, and Refund is a refund. Anything linked to a savings goal is always a transfer, even if its category is later changed or deleted. Every total, budget, chart and the forecast follow the same rules (`src/lib/totals.ts`), and a test checks they agree across thousands of random months
 - **Export to CSV**: download all your data, or exactly what's on screen, for a backup or a spreadsheet. Monetra can import its own export back
 
-- **Accounts and net worth**: add your bank accounts, e-wallets, cash, savings and credit cards with today's balance, and pick the account when you add a transaction (or import a statement). Monetra keeps each balance up to date and shows your **net worth**. Moving money between your own accounts is one **transfer**, not spending; paying a credit card bill from your bank brings the card back towards zero without counting its purchases twice
+- **Accounts and net worth**: add your bank accounts, e-wallets, cash, savings and credit cards with today's balance, and pick the account when you add a transaction (or import a statement). Monetra keeps each balance up to date and shows your **net worth**. Moving money between your own accounts is one **transfer**, not spending; paying a credit card bill from your bank brings the card back towards zero without counting its purchases twice. Deleting an account keeps its transactions, and its transfers still count as transfers, not spending
 
 ### Planning
 - **Your priorities**: a short list of what needs doing this month, most urgent first, each with one next step: a budget that's over or heading over, spending that may pass your income, a bill waiting to be confirmed, expenses without a category, a goal that's falling behind, and how much you can safely save
-- **Month-end forecast**: "at this pace you'll spend about RM X this month" and how much of your income should be left. It says which days it's based on, keeps everyday spending and recurring bills apart (naming the bills still to come), warns when there's under a week of data, points out a big one-off purchase that's pushing it up (and what it would be without it), and explains how it's worked out
+- **Month-end forecast**: "at this pace you'll spend about RM X this month" and how much of your income should be left. It says which days it's based on, keeps everyday spending and recurring bills apart (naming the bills still to come), takes refunds off once instead of treating them as a daily habit, warns when there's under a week of data, points out a big one-off purchase that's pushing it up (and what it would be without it), and explains how it's worked out
 - **Budgets**: a monthly limit per category with a "today" marker, an estimate for the month end, and **alerts before you go over**
 - **Savings goals**: target, deadline and progress, with how much to save each month. Suggests an emergency fund of 3–6 months of your average spending. A transfer into savings (a transaction in a transfer category, a move into a savings account, or a monthly recurring transfer) can **count towards a goal**, so its progress keeps up by itself, including when you edit or delete the transfer
 - **Categories and auto-categorization**: new accounts start with 17 expense categories (Food & Drinks, Transportation, Housing, Bills & Utilities, Health & Medical, Insurance, Debt & Loan Payments, Savings & Investments, Credit Card Payment and more) and 9 income categories (Salary, Freelance & Side Income, Business Income, Bonus & Rewards, Investment Returns, Allowance, Refund, Transfer from Savings, Other Income), each with a short description. Older accounts are offered the missing ones on the Categories page. Create, rename and recolour categories, and an icon is picked from the name. Keyword rules (e.g. `PETRONAS` → Transportation, `PRUDENTIAL` → Insurance) categorize new and imported transactions, and every recommended category comes with rules for common Malaysian merchants
@@ -107,10 +107,11 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 
 In the Supabase dashboard, open **SQL Editor → New query**, paste in [`supabase/schema.sql`](supabase/schema.sql) and click **Run**. This creates:
 
-- the tables (`categories`, `transactions`, `category_rules`, `budgets`, `savings_goals`, `recurring_transactions`)
+- the tables (`categories`, `transactions`, `category_rules`, `budgets`, `savings_goals`, `recurring_transactions`, `accounts`, and `push_subscriptions` and `sent_reminders` for reminders)
 - row-level security, so each user only sees their own rows
 - links that stay within one user's records: a transaction, budget or rule can only point at your own category, account or savings goal
 - a trigger that gives every new user default categories and merchant rules
+- a trigger that keeps transfers counted as transfers when an account they used is deleted
 
 > **Already set up from an older version?** Run [`supabase/migrations/20261127_recurring_transactions.sql`](supabase/migrations/20261127_recurring_transactions.sql) once to add recurring transactions. Until then, the Recurring page shows these steps and the rest of the app works as normal. Run [`supabase/migrations/20261130_more_default_categories.sql`](supabase/migrations/20261130_more_default_categories.sql) too, so new sign-ups start with the full category list, and [`supabase/migrations/20261201_category_kinds.sql`](supabase/migrations/20261201_category_kinds.sql) so categories can count as transfers or refunds (until then every category counts as plain spending or income). For accounts, goal-linked transfers and reminders, also run [`20261202_accounts.sql`](supabase/migrations/20261202_accounts.sql), [`20261203_goal_links.sql`](supabase/migrations/20261203_goal_links.sql) and [`20261204_reminders.sql`](supabase/migrations/20261204_reminders.sql); each page explains the step until it has run. Finally, run [`20261208_same_owner_links.sql`](supabase/migrations/20261208_same_owner_links.sql) so the database itself refuses links to another user's category, account or goal, and then [`20261208_transfers_survive_account_delete.sql`](supabase/migrations/20261208_transfers_survive_account_delete.sql) so deleting an account keeps its transfers counted as transfers.
 
@@ -148,7 +149,7 @@ Open http://localhost:5173 and create an account.
 | `npm run build` | Type-check and build for production into `dist/`, including the service worker |
 | `npm run preview` | Serve the production build locally. Use this to try offline mode |
 | `npm run lint` | Lint with Oxlint |
-| `npm test` | Run the tests for the money maths: budgets, goal plans, auto-categorize rules and forecasts (`npm run test:watch` reruns them as you edit) |
+| `npm test` | Run the tests for the money maths: budgets, goal plans, auto-categorize rules, forecasts, offline sync, and a check that every total, chart, budget, forecast, balance and goal agrees across thousands of random months (`npm run test:watch` reruns them as you edit) |
 
 Every pull request runs the tests, lint and a production build on GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
@@ -217,15 +218,17 @@ Each scan costs about US$0.0004 (a fraction of a sen), so the smallest top-up of
 ```text
 api/
 └── scan-receipt.ts  Vercel function: reads a receipt photo with Claude
+scripts/
+└── send-reminders.ts  Daily bill and budget reminders (run by GitHub Actions)
 src/
-├── pages/           Dashboard, Transactions, Import, Recurring, Budgets, Goals, Categories, Rules, Account, Login
+├── pages/           Dashboard, Transactions, Import, Recurring, Budgets, Goals, Accounts, Categories, Rules, Account, Login
 │                    (each loads on demand)
 ├── components/      Layout (sidebar + phone tab bar), cards, forms, forecast, pull-to-refresh, dialogs
 │   ├── charts/      Cashflow, daily spending and category breakdown
 │   └── ui/          shadcn/ui components
 ├── hooks/           Data hooks (useTransactions, useTransactionSearch, useRecurring, useBudgets, …)
-├── lib/             Supabase client and money logic: forecast, recurring dates, CSV import/export,
-│                    categorization rules, offline outbox, theme, hide-amounts, undo
+├── lib/             Supabase client and money logic: totals, forecast, account balances, goals, recurring dates,
+│                    CSV import/export, categorization rules, offline outbox, theme, hide-amounts, undo
 ├── auth/            Session context and the route guard
 └── assets/          Monetra logos
 supabase/

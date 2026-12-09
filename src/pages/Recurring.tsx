@@ -26,7 +26,7 @@ import GoalSelect from '../components/GoalSelect'
 import { useSavingsGoals } from '../hooks/useSavingsGoals'
 import migrationSql from '../../supabase/migrations/20261127_recurring_transactions.sql?raw'
 import { sumRM } from '../lib/money'
-import { kindsOf } from '../lib/totals'
+import { countsAsTransfer, kindsOf } from '../lib/totals'
 import { toast } from 'sonner'
 import MoneyInput from '../components/MoneyInput'
 
@@ -42,7 +42,7 @@ export default function Recurring() {
 
   // transfers (to savings, card bills) aren't spending or income, but they do use up the money
   const kinds = kindsOf(categories)
-  const isTransfer = (i: { category_id: string | null }) => Boolean(i.category_id && kinds.get(i.category_id) === 'transfer')
+  const isTransfer = (i: RecurringTransaction) => countsAsTransfer(i, kinds)
   const monthly = (type: TransactionType, transfers = false) =>
     sumRM(items.filter((i) => i.active && i.type === type && isTransfer(i) === transfers).map((i) => i.amount))
   const moneyIn = monthly('income')
