@@ -101,7 +101,7 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 ### 1. Requirements
 
 - Node.js **20.19+** or **22.12+**
-- A free [Supabase](https://supabase.com) project
+- A free [Supabase](https://supabase.com) project (or two, to keep a separate staging database, see [Two databases](#two-databases-live-and-staging))
 
 ### 2. Set up the database
 
@@ -139,7 +139,7 @@ npm run dev
 
 Open http://localhost:5173 and create an account.
 
-> **Sign-in links and Google:** in Supabase go to **Authentication → URL Configuration** and add `http://localhost:5173` (and later your deployed URL) to **Redirect URLs**. To use Google sign-in, enable it under **Authentication → Providers**.
+> **Sign-in links and Google:** in Supabase go to **Authentication → URL Configuration** and add `http://localhost:5173/**` (and later your deployed URL) to **Redirect URLs**. To use Google sign-in, enable it under **Authentication → Sign In / Providers**.
 
 ### Scripts
 
@@ -220,10 +220,10 @@ If a run fails, GitHub emails you, which usually means a project was paused. Res
 
 Reminders are phone notifications sent once a day by a GitHub Actions job ([`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) runs [`scripts/send-reminders.ts`](scripts/send-reminders.ts) at 9:00 Malaysia time). To switch them on:
 
-1. Run [`supabase/migrations/20261204_reminders.sql`](supabase/migrations/20261204_reminders.sql) in the Supabase SQL Editor.
+1. If your database was made before reminders existed, run [`supabase/migrations/20261204_reminders.sql`](supabase/migrations/20261204_reminders.sql) in its SQL Editor. A database made from today's `schema.sql` already has them.
 2. Make a key pair: `npx web-push generate-vapid-keys`.
-3. In **Vercel → Settings → Environment Variables**, add `VITE_VAPID_PUBLIC_KEY` with the **public** key and redeploy (and put it in `.env.local` to try it locally with `npm run preview`).
-4. In **GitHub → Settings → Secrets and variables → Actions**, add `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API → service_role), `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`.
+3. In **Vercel → Settings → Environment Variables**, add `VITE_VAPID_PUBLIC_KEY` (type **Config**) with the **public** key for Production and Preview, and redeploy. Putting it in `.env.local` lets you try turning reminders on with `npm run preview`, but that saves to the staging database, and reminders are only sent from the live one.
+4. In **GitHub → Settings → Secrets and variables → Actions**, add `SUPABASE_SERVICE_ROLE_KEY` (the **live** project's **Project Settings → API Keys → service_role**), `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`.
 5. In Monetra, open **Account → Reminders → Turn on reminders**. On iPhone, add Monetra to the Home Screen first and open it from there (iOS 16.4 or later).
 6. To try it straight away: **GitHub → Actions → Send reminders → Run workflow**.
 
@@ -234,7 +234,7 @@ Reminders are phone notifications sent once a day by a GitHub Actions job ([`.gi
 The **Scan receipt** button sends the photo to a Vercel function, [`api/scan-receipt.ts`](api/scan-receipt.ts), which asks Claude to read it. The function only answers people signed in to your Monetra (it checks their Supabase session first), and the photo is read and then dropped. To switch it on:
 
 1. Create an API key at [console.anthropic.com](https://console.anthropic.com) → **API Keys**, and add some credit under **Billing**.
-2. In **Vercel → Settings → Environment Variables**, add `ANTHROPIC_API_KEY` as a **Sensitive** variable (no `VITE_` prefix, so it never reaches the browser), then redeploy.
+2. In **Vercel → Settings → Environment Variables**, add `ANTHROPIC_API_KEY` as type **Secret** for Production and Preview (no `VITE_` prefix, so it never reaches the browser), then redeploy.
 3. Optional: in the Anthropic Console, set a monthly **spend limit**.
 
 Each scan costs about US$0.0004 (a fraction of a sen), so the smallest top-up of US$5 lasts for many thousands of scans. It doesn't run under `npm run dev` or `npm run preview`, which serve only the app; use a Vercel preview deployment (or `vercel dev`) to try it.
