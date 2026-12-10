@@ -14,6 +14,7 @@ import { useCategories } from '../hooks/useCategories'
 import { useCategoryRules } from '../hooks/useCategoryRules'
 import { findRule, normalizeKeyword } from '../lib/categorize'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { beginLoad, useRefreshVersion } from '../lib/refresh'
 import type { Category, CategoryRule } from '../lib/types'
 import { friendlyError } from '../lib/errors'
@@ -185,14 +186,13 @@ function ApplyToPast({ rules, categoryById }: { rules: CategoryRule[]; categoryB
   useEffect(() => {
     let ignore = false
     const done = beginLoad()
-    supabase
-      .from('transactions')
-      .select('id, description, type')
-      .is('category_id', null)
-      .then(({ data }) => {
-        done()
-        if (!ignore) setRows((data ?? []) as Uncategorized[])
-      })
+    // all of them: a few imported statements can leave more than the 1,000 one request returns
+    fetchAll<Uncategorized>((first, last) =>
+      supabase.from('transactions').select('id, description, type').is('category_id', null).order('id').range(first, last)
+    ).then(({ data }) => {
+      done()
+      if (!ignore) setRows(data)
+    })
     return () => {
       ignore = true
       done()
@@ -212,8 +212,11 @@ function ApplyToPast({ rules, categoryById }: { rules: CategoryRule[]; categoryB
     for (const m of matches) idsByCategory.set(m.categoryId, [...(idsByCategory.get(m.categoryId) ?? []), m.id])
     let error = ''
     for (const [categoryId, ids] of idsByCategory) {
-      const result = await supabase.from('transactions').update({ category_id: categoryId }).in('id', ids)
-      if (result.error) error = friendlyError(result.error)
+      // the ids go in the address, so send them 200 at a time to keep it a safe length
+      for (let i = 0; i < ids.length; i += 200) {
+        const result = await supabase.from('transactions').update({ category_id: categoryId }).in('id', ids.slice(i, i + 200))
+        if (result.error) error = friendlyError(result.error)
+      }
     }
     setBusy(false)
     setMessage(error)

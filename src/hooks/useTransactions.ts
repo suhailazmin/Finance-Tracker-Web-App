@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { endOfMonth, format, startOfMonth } from 'date-fns'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { useAuth } from '../auth/AuthContext'
 import { isOfflineError } from '../lib/online'
 import { flushOutbox, PENDING_PREFIX, pendingAsTransaction, queueTransaction, removePending, restorePending, syncKey, updatePending, usePending } from '../lib/outbox'
@@ -30,23 +31,27 @@ export function useTransactions(month: Date) {
   useEffect(() => {
     let ignore = false
     const done = beginLoad()
-    supabase
-      .from('transactions')
-      .select('*') // every column, including account_id once accounts are set up
-      .gte('date', from)
-      .lte('date', to)
-      .order('date', { ascending: false })
-      .order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        done()
-        if (ignore) return
-        setResult({
-          key,
-          error: friendlyError(error),
-          // numeric columns come back as strings from PostgREST
-          transactions: ((data ?? []) as Transaction[]).map((t) => ({ ...t, amount: Number(t.amount) })),
-        })
+    // every row in the month, not just the first 1,000
+    fetchAll<Transaction>((first, last) =>
+      supabase
+        .from('transactions')
+        .select('*') // every column, including account_id once accounts are set up
+        .gte('date', from)
+        .lte('date', to)
+        .order('date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(first, last)
+    ).then(({ data, error }) => {
+      done()
+      if (ignore) return
+      setResult({
+        key,
+        error: friendlyError(error),
+        // numeric columns come back as strings from PostgREST
+        transactions: data.map((t) => ({ ...t, amount: Number(t.amount) })),
       })
+    })
     return () => {
       ignore = true
       done()

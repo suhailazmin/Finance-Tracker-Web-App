@@ -8,6 +8,7 @@
 import { createClient } from '@supabase/supabase-js'
 import webpush from 'web-push'
 import { remindersFor, type ReminderBill, type ReminderBudget } from '../src/lib/reminders.ts'
+import { fetchAll } from '../src/lib/fetchAll.ts'
 
 const env = process.env
 const missing = ['VITE_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'].filter((k) => !env[k])
@@ -33,7 +34,11 @@ async function must<T>(p: PromiseLike<{ data: T | null; error: { message: string
   return data as T
 }
 
-const subs = await must<Subscription[]>(db.from('push_subscriptions').select('*'), 'reading subscriptions')
+// in pages: Supabase returns at most 1,000 rows per request
+const subs = await must<Subscription[]>(
+  fetchAll((first, last) => db.from('push_subscriptions').select('*').order('id').range(first, last)),
+  'reading subscriptions'
+)
 const byUser = new Map<string, Subscription[]>()
 for (const s of subs) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s])
 console.log(`${subs.length} device(s) for ${byUser.size} people`)
@@ -45,7 +50,9 @@ for (const [userId, devices] of byUser) {
     must<{ id: string; category_id: string; limit_amount: number }[]>(db.from('budgets').select('id, category_id, limit_amount').eq('user_id', userId).eq('month', monthFirst), 'budgets'),
     must<{ id: string; name: string }[]>(db.from('categories').select('id, name').eq('user_id', userId), 'categories'),
     must<{ category_id: string | null; amount: number }[]>(
-      db.from('transactions').select('category_id, amount').eq('user_id', userId).eq('type', 'expense').gte('date', monthFirst).lte('date', monthLast),
+      fetchAll((first, last) =>
+        db.from('transactions').select('category_id, amount').eq('user_id', userId).eq('type', 'expense').gte('date', monthFirst).lte('date', monthLast).order('id').range(first, last)
+      ),
       'transactions'
     ),
     must<{ key: string }[]>(db.from('sent_reminders').select('key').eq('user_id', userId), 'sent reminders'),

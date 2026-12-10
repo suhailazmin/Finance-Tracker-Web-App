@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { hideWithUndo, named } from '../lib/undo'
 import { beginLoad, useRefreshVersion } from '../lib/refresh'
 import type { SavingsGoal, SavingsGoalInput, Transaction } from '../lib/types'
@@ -22,7 +23,10 @@ export function useSavingsGoals() {
       // '*' so it works before and after the soft-delete migration adds deleted_at
       const { data, error } = await supabase.from('savings_goals').select('*').order('name')
       // transfers linked to a goal; before the goal-links migration there are none (the column is missing)
-      const links = await supabase.from('transactions').select('goal_id, amount, type').not('goal_id', 'is', null)
+      // (every one, not just the first 1,000)
+      const links = await fetchAll<Pick<Transaction, 'goal_id' | 'amount' | 'type'>>((first, last) =>
+        supabase.from('transactions').select('goal_id, amount, type').not('goal_id', 'is', null).order('id').range(first, last)
+      )
       done()
       if (ignore) return
       setError(friendlyError(error))
@@ -32,7 +36,7 @@ export function useSavingsGoals() {
         target_amount: Number(g.target_amount),
         current_amount: Number(g.current_amount),
       }))
-      setAll(withLinked(stored, linkedAmounts(links.error ? [] : ((links.data ?? []) as Pick<Transaction, 'goal_id' | 'amount' | 'type'>[]))))
+      setAll(withLinked(stored, linkedAmounts(links.data)))
       setLoaded(true)
     })()
     return () => {

@@ -38,6 +38,7 @@ import {
 } from '../lib/importCsv'
 import { sumRM } from '../lib/money'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import type { Category, CategoryRule, TransactionType } from '../lib/types'
 import { friendlyError } from '../lib/errors'
 import MoneyInput from '../components/MoneyInput'
@@ -365,22 +366,19 @@ function Review({ sheet, mapping, source, accountId, categories, rules, onDone }
     ;(async () => {
       const withHashes = await withImportHashes(rows)
       const dates = withHashes.map((r) => r.date).sort()
-      const existing: Existing[] = []
+      let existing: Existing[] = []
       if (dates.length) {
-        for (let from = 0; ; from += 1000) {
-          const { data, error } = await supabase
+        const { data, error } = await fetchAll<Existing>((first, last) =>
+          supabase
             .from('transactions')
             .select('date, amount, type, description, import_hash')
             .gte('date', dates[0])
             .lte('date', dates[dates.length - 1])
-            .range(from, from + 999)
-          if (error) {
-            if (!ignore) setCheckError(`Couldn’t check for duplicates. ${friendlyError(error)}`)
-            break
-          }
-          existing.push(...((data ?? []) as Existing[]).map((e) => ({ ...e, amount: Number(e.amount) })))
-          if (!data || data.length < 1000) break
-        }
+            .order('id')
+            .range(first, last)
+        )
+        if (error && !ignore) setCheckError(`Couldn’t check for duplicates. ${friendlyError(error)}`)
+        existing = data.map((e) => ({ ...e, amount: Number(e.amount) }))
       }
       if (!ignore) setChecked({ rows: withHashes, checks: checkDuplicates(withHashes, existing) })
     })()
