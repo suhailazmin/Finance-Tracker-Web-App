@@ -42,9 +42,10 @@ export type Account = {
   opening_date: string // yyyy-MM-dd; transactions from this date count towards the balance
   color: string | null
   archived: boolean
+  deleted_at?: string | null // set when deleted: hidden, but old transactions still point at it
 }
 
-export type AccountInput = Omit<Account, 'id' | 'archived'>
+export type AccountInput = Omit<Account, 'id' | 'archived' | 'deleted_at'>
 
 export type Budget = {
   id: string
@@ -61,9 +62,10 @@ export type SavingsGoal = {
   base_amount?: number // the hand-entered part, as stored
   linked_amount?: number // from transfers linked to the goal
   target_date: string | null // yyyy-mm-dd
+  deleted_at?: string | null // set when deleted: hidden, but transfers still count towards it
 }
 
-export type SavingsGoalInput = Omit<SavingsGoal, 'id' | 'base_amount' | 'linked_amount'>
+export type SavingsGoalInput = Omit<SavingsGoal, 'id' | 'base_amount' | 'linked_amount' | 'deleted_at'>
 
 export type CategoryRule = {
   id: string

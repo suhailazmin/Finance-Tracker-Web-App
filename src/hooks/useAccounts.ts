@@ -5,7 +5,7 @@ import { balancesOf, netWorthOf } from '../lib/accounts'
 import { friendlyError } from '../lib/errors'
 import { formatRM } from '../lib/format'
 import { beginLoad, refreshAll, useRefreshVersion } from '../lib/refresh'
-import { deleteWithUndo } from '../lib/undo'
+import { hideWithUndo, named } from '../lib/undo'
 import type { Account, AccountInput, Transaction } from '../lib/types'
 
 // The accounts table is added by supabase/migrations/20261202_accounts.sql
@@ -14,13 +14,15 @@ export const isMissingAccounts = (error: { code?: string; message?: string } | n
 
 type Movement = Pick<Transaction, 'type' | 'amount' | 'date' | 'account_id' | 'to_account_id'>
 
-type State = { accounts: Account[]; balances: Map<string, number>; loaded: boolean; missingTable: boolean; error: string }
+// accounts: not deleted (archived ones included). withDeleted: deleted ones too, named "Maybank (deleted)",
+// for showing which account an old transaction used.
+type State = { accounts: Account[]; withDeleted: Account[]; balances: Map<string, number>; loaded: boolean; missingTable: boolean; error: string }
 
 // Your accounts with their current balances, and net worth
 export function useAccounts() {
   const refreshVersion = useRefreshVersion()
   const [version, setVersion] = useState(0)
-  const [state, setState] = useState<State>({ accounts: [], balances: new Map(), loaded: false, missingTable: false, error: '' })
+  const [state, setState] = useState<State>({ accounts: [], withDeleted: [], balances: new Map(), loaded: false, missingTable: false, error: '' })
 
   useEffect(() => {
     let ignore = false
@@ -29,10 +31,12 @@ export function useAccounts() {
       const { data, error } = await supabase.from('accounts').select('*').order('name')
       if (error) {
         done()
-        if (!ignore) setState({ accounts: [], balances: new Map(), loaded: true, missingTable: isMissingAccounts(error), error: isMissingAccounts(error) ? '' : friendlyError(error) })
+        if (!ignore) setState({ accounts: [], withDeleted: [], balances: new Map(), loaded: true, missingTable: isMissingAccounts(error), error: isMissingAccounts(error) ? '' : friendlyError(error) })
         return
       }
-      const accounts = ((data ?? []) as Account[]).map((a) => ({ ...a, opening_balance: Number(a.opening_balance) }))
+      const all = ((data ?? []) as Account[]).map((a) => ({ ...a, opening_balance: Number(a.opening_balance) }))
+      // deleted accounts are only kept for naming old transactions; they have no balance
+      const accounts = all.filter((a) => !a.deleted_at)
       // every transaction that touches an account, in pages of 1,000
       const movements: Movement[] = []
       let moveError = ''
@@ -52,7 +56,7 @@ export function useAccounts() {
         }
       }
       done()
-      if (!ignore) setState({ accounts, balances: balancesOf(accounts, movements), loaded: true, missingTable: false, error: moveError })
+      if (!ignore) setState({ accounts, withDeleted: named(all), balances: balancesOf(accounts, movements), loaded: true, missingTable: false, error: moveError })
     })()
     return () => {
       ignore = true
@@ -77,9 +81,9 @@ export function useAccounts() {
     ...netWorthOf(state.accounts, state.balances),
     add: (input: AccountInput) => run(supabase.from('accounts').insert(input)),
     update: (id: string, input: Partial<AccountInput> & { archived?: boolean }) => run(supabase.from('accounts').update(input).eq('id', id)),
-    // its transactions stay, just without an account
+    // hidden, not removed: its transactions keep pointing at it, so Undo brings its balance back
     remove: async (account: Account) => {
-      const error = await deleteWithUndo('accounts', account.id, `Deleted “${account.name}”`, 'Its transactions are kept')
+      const error = await hideWithUndo('accounts', account.id, `Deleted “${account.name}”`, 'Its transactions are kept')
       if (!error) await changed()
       return error
     },

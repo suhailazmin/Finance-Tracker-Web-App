@@ -84,8 +84,8 @@ export default function Transactions() {
   const searching = Boolean(q.trim() || category || type || scope !== 'month')
 
   const { categories } = useCategories()
-  const { accounts } = useAccounts()
-  const { goals } = useSavingsGoals()
+  const { accounts, withDeleted: accountNames } = useAccounts()
+  const { goals, withDeleted: goalNames } = useSavingsGoals()
   const activeAccounts = accounts.filter((a) => !a.archived)
   const { rules } = useCategoryRules()
   const monthView = useTransactions(month)
@@ -340,8 +340,8 @@ export default function Transactions() {
           <TransactionList
             transactions={transactions}
             categories={categories}
-            accounts={accounts}
-            goals={goals}
+            accounts={accountNames}
+            goals={goalNames}
             rules={rules}
             onUpdate={view.update}
             onRemove={view.remove}

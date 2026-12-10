@@ -10,13 +10,14 @@ import { formatRM } from '../lib/format'
 import { isJustAdded } from '../lib/motion'
 import { cn } from '@/lib/utils'
 import { amountLook, kindsOf } from '../lib/totals'
+import { choicesFor } from '../lib/undo'
 import type { Account, Category, CategoryRule, SavingsGoal, Transaction, TransactionInput } from '../lib/types'
 
 type Props = {
   transactions: Transaction[] // newest first
   categories: Category[]
-  accounts?: Account[]
-  goals?: SavingsGoal[]
+  accounts?: Account[] // including deleted ones (useAccounts().withDeleted), to name what old rows used
+  goals?: SavingsGoal[] // likewise useSavingsGoals().withDeleted
   rules: CategoryRule[]
   onUpdate: (id: string, input: TransactionInput) => Promise<string | undefined>
   onRemove: (id: string, detail?: string, title?: string) => Promise<string | undefined>
@@ -93,8 +94,8 @@ export default function TransactionList({ transactions, categories, accounts = [
                   <li key={t.id} className="p-5">
                     <TransactionForm
                       categories={categories}
-                      accounts={accounts.filter((a) => !a.archived || a.id === t.account_id)}
-                      goals={goals}
+                      accounts={choicesFor(accounts, t.account_id)}
+                      goals={choicesFor(goals, t.goal_id)}
                       rules={rules}
                       initial={t}
                       onSubmit={async (input) => {
