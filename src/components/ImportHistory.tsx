@@ -13,6 +13,7 @@ import { IMPORT_SOURCES, groupImports, type ImportBatch, type ImportedRow } from
 import { SOURCES } from '../lib/importCsv'
 import { beginLoad, refreshAll, useRefreshVersion } from '../lib/refresh'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { restoreRows, UNDO_MS } from '../lib/undo'
 
 const SHOWN = 8
@@ -30,18 +31,22 @@ export default function ImportHistory() {
   useEffect(() => {
     let ignore = false
     const done = beginLoad()
-    supabase
-      .from('transactions')
-      .select('source, created_at, date, amount, type')
-      .in('source', [...IMPORT_SOURCES])
-      .order('created_at', { ascending: false })
-      .limit(5000)
-      .then(({ data, error }) => {
-        done()
-        if (ignore) return
-        const rows = ((data ?? []) as ImportedRow[]).map((r) => ({ ...r, amount: Number(r.amount) }))
-        setState({ batches: groupImports(rows), error: friendlyError(error) })
-      })
+    // every imported row: Supabase stops at 1,000 per request (even with a higher .limit), which
+    // would cut the oldest import short
+    fetchAll<ImportedRow>((first, last) =>
+      supabase
+        .from('transactions')
+        .select('source, created_at, date, amount, type')
+        .in('source', [...IMPORT_SOURCES])
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(first, last)
+    ).then(({ data, error }) => {
+      done()
+      if (ignore) return
+      const rows = data.map((r) => ({ ...r, amount: Number(r.amount) }))
+      setState({ batches: groupImports(rows), error: friendlyError(error) })
+    })
     return () => {
       ignore = true
       done()

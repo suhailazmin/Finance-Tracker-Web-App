@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { balancesOf, netWorthOf } from '../lib/accounts'
 import { friendlyError } from '../lib/errors'
 import { formatRM } from '../lib/format'
@@ -38,22 +39,19 @@ export function useAccounts() {
       // deleted accounts are only kept for naming old transactions; they have no balance
       const accounts = all.filter((a) => !a.deleted_at)
       // every transaction that touches an account, in pages of 1,000
-      const movements: Movement[] = []
+      let movements: Movement[] = []
       let moveError = ''
       if (accounts.length) {
-        for (let from = 0; ; from += 1000) {
-          const page = await supabase
+        const moves = await fetchAll<Movement>((first, last) =>
+          supabase
             .from('transactions')
             .select('type, amount, date, account_id, to_account_id')
             .or('account_id.not.is.null,to_account_id.not.is.null')
-            .range(from, from + 999)
-          if (page.error) {
-            moveError = friendlyError(page.error)
-            break
-          }
-          movements.push(...((page.data ?? []) as Movement[]))
-          if (!page.data || page.data.length < 1000) break
-        }
+            .order('id')
+            .range(first, last)
+        )
+        movements = moves.data
+        moveError = friendlyError(moves.error)
       }
       done()
       if (!ignore) setState({ accounts, withDeleted: named(all), balances: balancesOf(accounts, movements), loaded: true, missingTable: false, error: moveError })

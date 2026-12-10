@@ -1,29 +1,26 @@
 import Papa from 'papaparse'
 import { format, parseISO } from 'date-fns'
 import { supabase } from './supabase'
+import { fetchAll } from './fetchAll'
 import type { Category, TransactionType } from './types'
 import { applySearch, type SearchFilters } from './search'
 
 // CSV exports for backups and spreadsheets. Fetches every row (in pages), not just what's on screen.
 
-const PAGE = 1000
 const today = () => format(new Date(), 'yyyy-MM-dd')
 
 type Row = Record<string, string | number>
 
-// Reads a whole table in pages of 1,000 (Supabase caps a single response)
-async function fetchAll<T>(
+// Reads a whole table in pages of 1,000 (Supabase caps a single response). Sorted by id last, so
+// rows with the same date or name can't be skipped or repeated between pages.
+async function readTable<T>(
   table: string,
   columns: string,
   apply: (q: ReturnType<ReturnType<typeof supabase.from>['select']>) => typeof q = (q) => q
 ): Promise<T[]> {
-  const all: T[] = []
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await apply(supabase.from(table).select(columns)).range(from, from + PAGE - 1)
-    if (error) throw new Error(error.message)
-    all.push(...((data ?? []) as T[]))
-    if (!data || data.length < PAGE) return all
-  }
+  const { data, error } = await fetchAll<T>((first, last) => apply(supabase.from(table).select(columns)).order('id').range(first, last))
+  if (error) throw new Error(error.message)
+  return data
 }
 
 export type SaveResult = { saved: boolean; filename: string; rows: number }
@@ -75,7 +72,7 @@ const SOURCE_LABELS: Record<string, string> = {
 export async function exportTransactions(filter: TransactionFilter, categories: Category[], filename: string) {
   const names = new Map(categories.map((c) => [c.id, c.name]))
   // same filters as the list on screen, so the file holds exactly what was found
-  const rows = await fetchAll<TxRow>('transactions', 'date, description, amount, type, category_id, source', (q) =>
+  const rows = await readTable<TxRow>('transactions', 'date, description, amount, type, category_id, source', (q) =>
     applySearch(q, filter).order('date', { ascending: false }).order('created_at', { ascending: false })
   )
   return saveCsv(
@@ -99,7 +96,7 @@ export const transactionsFilename = (label: string) => `monetra-transactions-${l
 
 export async function exportBudgets(categories: Category[]) {
   const names = new Map(categories.map((c) => [c.id, c.name]))
-  const rows = await fetchAll<{ month: string; category_id: string; limit_amount: number }>(
+  const rows = await readTable<{ month: string; category_id: string; limit_amount: number }>(
     'budgets',
     'month, category_id, limit_amount',
     (q) => q.order('month', { ascending: false })
@@ -115,7 +112,7 @@ export async function exportBudgets(categories: Category[]) {
 }
 
 export async function exportGoals() {
-  const rows = await fetchAll<{ name: string; target_amount: number; current_amount: number; target_date: string | null }>(
+  const rows = await readTable<{ name: string; target_amount: number; current_amount: number; target_date: string | null }>(
     'savings_goals',
     'name, target_amount, current_amount, target_date',
     (q) => q.order('name')
@@ -133,7 +130,7 @@ export async function exportGoals() {
 
 export async function exportRecurring(categories: Category[]) {
   const names = new Map(categories.map((c) => [c.id, c.name]))
-  const rows = await fetchAll<{
+  const rows = await readTable<{
     description: string
     amount: number
     type: TransactionType
@@ -161,7 +158,7 @@ export async function exportRecurring(categories: Category[]) {
 }
 
 export async function exportCategories(categories: Category[]) {
-  const rules = await fetchAll<{ keyword: string; category_id: string; priority: number }>(
+  const rules = await readTable<{ keyword: string; category_id: string; priority: number }>(
     'category_rules',
     'keyword, category_id, priority',
     (q) => q.order('keyword')
