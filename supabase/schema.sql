@@ -356,3 +356,14 @@ drop trigger if exists keep_transfers_on_account_delete on accounts;
 create trigger keep_transfers_on_account_delete
   before delete on accounts
   for each row execute function public.keep_transfers_on_account_delete();
+
+-- Deleting a goal or an account hides it (deleted_at) instead of removing it, so Undo brings it back
+-- with every transaction and recurring item still linked (migrations/20261210_soft_delete_goals_accounts.sql).
+-- A real delete (old app versions, or the whole user going) still works as above.
+alter table savings_goals add column if not exists deleted_at timestamptz;
+alter table accounts add column if not exists deleted_at timestamptz;
+
+-- account names only need to be unique among accounts that aren't deleted
+alter table accounts drop constraint if exists accounts_user_id_name_key;
+create unique index if not exists accounts_user_id_name_live_key
+  on accounts (user_id, name) where deleted_at is null;
