@@ -1,27 +1,13 @@
 import { addRM, sumRM } from './money'
-import type { Category, CategoryKind, RecurringTransaction, Transaction } from './types'
+import { flowOf, type Flow, type Kinds } from './flow'
+import type { CategoryKind, RecurringTransaction, Transaction } from './types'
 
 // One place that decides how a transaction counts, so every total in the app agrees:
 // transfers between your own accounts aren't spending or income, and refunds lower spending
-// instead of looking like extra income.
+// instead of looking like extra income. The rule itself is flowOf, in ./flow (shared with the
+// daily reminder job).
 
-export type Flow = 'income' | 'spending' | 'transfer-out' | 'transfer-in' | 'refund'
-
-export type Kinds = Map<string, CategoryKind>
-
-export const kindsOf = (categories: Pick<Category, 'id' | 'kind'>[]): Kinds => new Map(categories.map((c) => [c.id, c.kind ?? 'normal']))
-
-export function flowOf(t: Pick<Transaction, 'type' | 'category_id' | 'to_account_id' | 'goal_id'>, kinds: Kinds): Flow {
-  // money moved from one of your accounts to another
-  if (t.to_account_id) return 'transfer-out'
-  // money put into (or taken out of) a savings goal, whatever its category says now: a goal's
-  // progress counts it as saved, so it mustn't count as spending or income too
-  if (t.goal_id) return t.type === 'income' ? 'transfer-in' : 'transfer-out'
-  const kind = (t.category_id && kinds.get(t.category_id)) || 'normal'
-  if (kind === 'transfer') return t.type === 'income' ? 'transfer-in' : 'transfer-out'
-  if (kind === 'refund' && t.type === 'income') return 'refund'
-  return t.type === 'income' ? 'income' : 'spending'
-}
+export { flowOf, kindsOf, type Flow, type Kinds } from './flow'
 
 export type Totals = {
   income: number // real income: not transfers in, not refunds
