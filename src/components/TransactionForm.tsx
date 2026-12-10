@@ -12,7 +12,7 @@ import type { Account, Category, CategoryRule, SavingsGoal, Transaction, Transac
 import GoalSelect from './GoalSelect'
 import MoneyInput from './MoneyInput'
 import { formatAmountInput } from '../lib/moneyInput'
-import { scanReceipt, shrinkPhoto, type ScanResult } from '../lib/receiptScan'
+import { scanReceipt, shrinkPhoto, type ScanOutcome } from '../lib/receiptScan'
 
 type Props = {
   categories: Category[]
@@ -54,7 +54,9 @@ export default function TransactionForm({ categories, accounts = [], goals = [],
   // receipt scanning (new transactions only): the photo is read on the server and not kept
   const photoInput = useRef<HTMLInputElement>(null)
   const [scanning, setScanning] = useState(false)
-  const [scan, setScan] = useState<{ preview: string; result: ScanResult } | null>(null)
+  const [scan, setScan] = useState<{ preview: string; result: ScanOutcome } | null>(null)
+  // set while the receipt is being read on the phone (when Claude can't be used)
+  const [phoneProgress, setPhoneProgress] = useState<number | null>(null)
   const [scanError, setScanError] = useState('')
 
   const options = categories.filter((c) => c.type === type)
@@ -86,7 +88,7 @@ export default function TransactionForm({ categories, accounts = [], goals = [],
       const photo = await shrinkPhoto(file)
       // a receipt is spending, never a transfer between your own accounts
       const choices = categories.filter((c) => c.type === 'expense' && c.kind !== 'transfer').map((c) => ({ id: c.id, name: c.name }))
-      const result = await scanReceipt(photo.data, choices)
+      const result = await scanReceipt(photo.data, choices, setPhoneProgress)
       setType('expense')
       setAmount(result.currency === 'MYR' ? result.amount : '')
       if (result.date) setDate(result.date)
@@ -101,6 +103,7 @@ export default function TransactionForm({ categories, accounts = [], goals = [],
       setScanError((err as Error).message)
     } finally {
       setScanning(false)
+      setPhoneProgress(null)
     }
   }
 
@@ -157,14 +160,23 @@ export default function TransactionForm({ categories, accounts = [], goals = [],
           <input ref={photoInput} type="file" accept="image/*" className="hidden" onChange={handlePhoto} />
           <Button type="button" variant="outline" className="w-full" disabled={scanning} onClick={() => photoInput.current?.click()}>
             {scanning ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Camera aria-hidden="true" />}
-            {scanning ? 'Reading your receipt…' : 'Scan receipt'}
+            {!scanning
+              ? 'Scan receipt'
+              : phoneProgress === null
+                ? 'Reading your receipt…'
+                : `Reading it on your phone… ${Math.round(phoneProgress * 100)}%`}
           </Button>
           {scanError && <FormMessage>{scanError}</FormMessage>}
           {scan && (
             <div role="status" className="flex items-center gap-3 rounded-lg border bg-muted/40 p-2 pr-1">
               <img src={scan.preview} alt="Your receipt" className="size-12 shrink-0 rounded-md object-cover" />
               <p className="min-w-0 flex-1 text-sm">
-                {scan.result.currency === 'MYR' ? (
+                {scan.result.readOnPhone ? (
+                  <>
+                    {scan.result.readOnPhone}, so this was read on your phone: free, but less accurate.{' '}
+                    {scan.result.amount ? 'Check the amount, date and shop before adding it.' : 'It couldn’t find the total, so enter the amount.'}
+                  </>
+                ) : scan.result.currency === 'MYR' ? (
                   <>Filled in from your receipt. Check the amount, then add it.</>
                 ) : (
                   <>

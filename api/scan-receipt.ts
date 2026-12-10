@@ -3,16 +3,19 @@
 //
 // Runs as a Vercel function, so the Anthropic API key stays on the server (Vercel env var
 // ANTHROPIC_API_KEY, never VITE_-prefixed). Only signed-in Monetra users can use it: the app
-// sends its Supabase access token, checked here before anything is sent to Claude.
-// The photo is read and then dropped; nothing is stored.
+// sends its Supabase access token, checked here before anything is sent to Claude. Each scan
+// is counted against daily limits in Supabase first (migrations/20261210_receipt_scan_limits.sql),
+// so nobody can run up the Anthropic bill. The photo is read and then dropped; nothing is stored.
 
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
 // Haiku: reads clear receipts well for a fraction of a sen per scan (about US$0.0004)
 const MODEL = 'claude-haiku-5-5'
+// a reading is about 150 tokens; the cap bounds what any one scan can cost
+const MAX_TOKENS = 2000
 // a compressed phone photo is ~0.5 MB; Vercel refuses request bodies over 4.5 MB
 const MAX_IMAGE_CHARS = 4_000_000
 const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
@@ -100,26 +103,68 @@ export function readBody(body: unknown): Body | string {
   return { image: b.image, mediaType: b.mediaType as MediaType, categories, today }
 }
 
+// When Claude can't be used (a limit, no credit, an outage), the reply says why in `onDevice`,
+// and the app reads the receipt on the phone instead (src/lib/ocr.ts). Not for a bad photo:
+// if Claude couldn't read it, plain text recognition won't either.
+const UNAVAILABLE = 'Scanning with Claude isn’t available right now'
+export type Refusal = { status: number; error: string; onDevice?: string }
+
+// What use_receipt_scan() answered → null to go ahead, or the reply to send instead
+export type Allowance = { allowed?: boolean; reason?: string; limit?: number; used?: number }
+export function refusal(allowance: Allowance | null, error: { code?: string; message?: string } | null): Refusal | null {
+  if (error) {
+    // the limits migration hasn't run: refuse rather than scan without limits
+    const missing = error.code === 'PGRST202' || error.code === '42883' || /use_receipt_scan/.test(error.message ?? '')
+    return missing
+      ? { status: 503, error: 'Receipt scanning isn’t set up yet: run the receipt scan limits migration in Supabase.', onDevice: UNAVAILABLE }
+      : { status: 503, error: 'Couldn’t check today’s receipt scans. Try again in a minute.', onDevice: UNAVAILABLE }
+  }
+  if (allowance?.allowed) return null
+  switch (allowance?.reason) {
+    case 'user_limit':
+      return {
+        status: 429,
+        error: `You’ve used today’s ${allowance.limit} receipt scans. You can scan again tomorrow, or enter this one yourself.`,
+        onDevice: `You’ve used today’s ${allowance.limit} scans with Claude`,
+      }
+    case 'everyone_limit':
+      return {
+        status: 429,
+        error: 'Receipt scanning has reached its limit for today. You can scan again tomorrow, or enter this one yourself.',
+        onDevice: 'Scanning with Claude has reached its limit for today',
+      }
+    case 'signed_out':
+      return { status: 401, error: 'Sign in again to scan receipts.' }
+    default:
+      return { status: 503, error: 'Couldn’t check today’s receipt scans. Try again in a minute.', onDevice: UNAVAILABLE }
+  }
+}
+
 // ---------- the function ----------
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
-const fail = (status: number, error: string) => json(status, { error })
+const fail = (status: number, error: string, onDevice?: string) => json(status, onDevice ? { error, onDevice } : { error })
 
-// The signed-in user, or null. Uses the same public Supabase URL and key as the app.
-async function signedIn(request: Request): Promise<boolean> {
+// A Supabase client acting as the signed-in user, or null if they aren't signed in. Uses the
+// same public Supabase URL and key as the app, so row-level security applies as usual.
+async function signedIn(request: Request): Promise<SupabaseClient | null> {
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1]
   const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL
   const key = process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY
-  if (!token || !url || !key) return false
-  const supabase = createClient(new URL(url).origin, key, { auth: { persistSession: false, autoRefreshToken: false } })
+  if (!token || !url || !key) return null
+  const supabase = createClient(new URL(url).origin, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  })
   const { data, error } = await supabase.auth.getUser(token)
-  return !error && !!data.user
+  return !error && data.user ? supabase : null
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!(await signedIn(request))) return fail(401, 'Sign in again to scan receipts.')
-  if (!process.env.ANTHROPIC_API_KEY) return fail(503, 'Receipt scanning isn’t set up yet: add ANTHROPIC_API_KEY in Vercel.')
+  const supabase = await signedIn(request)
+  if (!supabase) return fail(401, 'Sign in again to scan receipts.')
+  if (!process.env.ANTHROPIC_API_KEY) return fail(503, 'Receipt scanning isn’t set up yet: add ANTHROPIC_API_KEY in Vercel.', UNAVAILABLE)
 
   let raw: unknown
   try {
@@ -130,12 +175,20 @@ export async function POST(request: Request): Promise<Response> {
   const body = readBody(raw)
   if (typeof body === 'string') return fail(400, body)
 
+  // counted before Claude is asked: a photo it can't read costs the same as one it can
+  const { data: allowance, error: allowanceError } = await supabase.rpc('use_receipt_scan')
+  const refused = refusal(allowance as Allowance | null, allowanceError)
+  if (refused) {
+    if (refused.status === 503) console.error('scan-receipt: limits', allowanceError?.code, allowanceError?.message)
+    return fail(refused.status, refused.error, refused.onDevice)
+  }
+
   const list = body.categories.length ? body.categories.map((c) => `- ${c.name}`).join('\n') : '(none: set category to null)'
   const client = new Anthropic()
   try {
     const response = await client.messages.parse({
       model: MODEL,
-      max_tokens: 16000,
+      max_tokens: MAX_TOKENS,
       system: SYSTEM,
       messages: [
         {
@@ -160,19 +213,21 @@ export async function POST(request: Request): Promise<Response> {
     }
     return json(200, result)
   } catch (error) {
-    if (error instanceof Anthropic.RateLimitError) return fail(429, 'Too many scans just now. Try again in a minute.')
+    if (error instanceof Anthropic.RateLimitError) return fail(429, 'Too many scans just now. Try again in a minute.', 'Claude is busy right now')
     if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
-      return fail(503, 'Receipt scanning isn’t set up right: check ANTHROPIC_API_KEY in Vercel.')
+      return fail(503, 'Receipt scanning isn’t set up right: check ANTHROPIC_API_KEY in Vercel.', UNAVAILABLE)
     }
     if (error instanceof Anthropic.BadRequestError) {
       console.error('scan-receipt: bad request', error.message)
-      // the API has no separate error type for an empty balance
-      if (/credit balance/i.test(error.message)) return fail(503, 'Receipt scanning is paused: the Anthropic account is out of credit.')
+      // the API has no separate error type for an empty balance or a reached spend limit
+      if (/credit balance|usage limit|spend limit/i.test(error.message)) {
+        return fail(503, 'Receipt scanning is paused: the Anthropic account is out of credit or at its spend limit.', 'Scanning with Claude is paused')
+      }
       return fail(422, 'Couldn’t read that photo. Try another one, or enter it yourself.')
     }
     if (error instanceof Anthropic.APIError) {
       console.error('scan-receipt: API error', error.status, error.message)
-      return fail(502, 'Receipt scanning is unavailable right now. Try again later.')
+      return fail(502, 'Receipt scanning is unavailable right now. Try again later.', 'Claude is unavailable right now')
     }
     // the reply wasn't the expected JSON (e.g. Claude declined and wrote nothing)
     if (error instanceof Anthropic.AnthropicError) {
