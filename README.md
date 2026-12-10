@@ -54,7 +54,7 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 
   Afterwards a **reconciliation** shows every line accounted for: imported, duplicates skipped, left out and unreadable, with the income and expenses imported. **Past imports** lists each statement, and a whole import can be removed (with Undo). Importing the same file twice never creates duplicates
 - **Recurring transactions**: salary, rent and bills are added every month automatically, or shown on the dashboard to confirm when the amount changes (like TNB). Missed months are caught up, and nothing is ever added twice
-- **Transfers and refunds counted correctly**: a category can count as a **transfer** (money moving between your own accounts: into savings, paying a credit card bill whose purchases you already record) so it isn't spending or income, or as a **refund** so it lowers spending instead of looking like income. Savings & Investments, Credit Card Payment, Own Account Transfer and Transfer from Savings are transfers by default, and Refund is a refund. Anything linked to a savings goal is always a transfer, even if its category is later changed or deleted. Every total, budget, chart and the forecast follow the same rules (`src/lib/totals.ts`), and a test checks they agree across thousands of random months
+- **Transfers and refunds counted correctly**: a category can count as a **transfer** (money moving between your own accounts: into savings, paying a credit card bill whose purchases you already record) so it isn't spending or income, or as a **refund** so it lowers spending instead of looking like income. Savings & Investments, Credit Card Payment, Own Account Transfer and Transfer from Savings are transfers by default, and Refund is a refund. Anything linked to a savings goal is always a transfer, even if its category is later changed or deleted. Every total, budget, chart, the forecast and the budget reminders follow the same rule (`src/lib/flow.ts`, used by `src/lib/totals.ts`), and a test checks they agree across thousands of random months
 - **Export to CSV**: download all your data, or exactly what's on screen, for a backup or a spreadsheet. Monetra can import its own export back
 
 - **Accounts and net worth**: add your bank accounts, e-wallets, cash, savings and credit cards with today's balance, and pick the account when you add a transaction (or import a statement). Monetra keeps each balance up to date and shows your **net worth**. Moving money between your own accounts is one **transfer**, not spending; paying a credit card bill from your bank brings the card back towards zero without counting its purchases twice. Deleting an account keeps its transactions (they show “Maybank (deleted)”), and its transfers still count as transfers, not spending. **Undo** brings it back with its balance; a deleted goal comes back with its progress
@@ -72,7 +72,7 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 - **Made for thumbs**: on phones every button and field is at least 40px tall, and form fields use 16px text so iPhones don't zoom in when you tap them
 - **Pull to refresh**, and pages that load quickly, because each page downloads only when it's opened
 
-- **Bill and budget reminders**: turn them on under Account and get a phone notification around 9 am when a bill is due tomorrow, or a budget is 90% used up (and again if it goes over). Needs a one-time setup, see [Bill reminders](#bill-reminders)
+- **Bill and budget reminders**: turn them on under Account and get a phone notification around 9 am when a bill is due tomorrow, or a budget is 90% used up (and again if it goes over). Budgets are counted as on the Budgets page, so transfers and goal savings never set one off. Needs a one-time setup, see [Bill reminders](#bill-reminders)
 
 ### Comfort and privacy
 - **Dark mode**: Light, Dark or System (follows your phone)
@@ -141,6 +141,8 @@ npm run dev
 Open http://localhost:5173 and create an account.
 
 > **Sign-in links and Google:** in Supabase go to **Authentication → URL Configuration** and add `http://localhost:5173/**` (and later your deployed URL) to **Redirect URLs**. To use Google sign-in, enable it under **Authentication → Sign In / Providers**.
+
+> **Max rows:** leave the Data API's **Max rows** setting (in the Supabase project settings) at its default of 1,000, or higher. Supabase returns at most that many rows per request, and Monetra reads 1,000 at a time, so with a lower setting totals would leave rows out.
 
 ### Scripts
 

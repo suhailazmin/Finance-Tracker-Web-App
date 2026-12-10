@@ -7,7 +7,10 @@
 
 import { createClient } from '@supabase/supabase-js'
 import webpush from 'web-push'
-import { remindersFor, type ReminderBill, type ReminderBudget } from '../src/lib/reminders.ts'
+import { remindersFor, spentPerCategory, type ReminderBill, type ReminderBudget, type ReminderSpend } from '../src/lib/reminders.ts'
+import { fetchAll } from '../src/lib/fetchAll.ts'
+import { kindsOf } from '../src/lib/flow.ts'
+import type { Category } from '../src/lib/types.ts'
 
 const env = process.env
 const missing = ['VITE_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'].filter((k) => !env[k])
@@ -33,7 +36,11 @@ async function must<T>(p: PromiseLike<{ data: T | null; error: { message: string
   return data as T
 }
 
-const subs = await must<Subscription[]>(db.from('push_subscriptions').select('*'), 'reading subscriptions')
+// in pages: Supabase returns at most 1,000 rows per request
+const subs = await must<Subscription[]>(
+  fetchAll((first, last) => db.from('push_subscriptions').select('*').order('id').range(first, last)),
+  'reading subscriptions'
+)
 const byUser = new Map<string, Subscription[]>()
 for (const s of subs) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s])
 console.log(`${subs.length} device(s) for ${byUser.size} people`)
@@ -43,20 +50,24 @@ for (const [userId, devices] of byUser) {
   const [bills, budgets, categories, spending, already] = await Promise.all([
     must<ReminderBill[]>(db.from('recurring_transactions').select('id, description, amount, type, day_of_month, start_month, last_month, active').eq('user_id', userId), 'recurring'),
     must<{ id: string; category_id: string; limit_amount: number }[]>(db.from('budgets').select('id, category_id, limit_amount').eq('user_id', userId).eq('month', monthFirst), 'budgets'),
-    must<{ id: string; name: string }[]>(db.from('categories').select('id, name').eq('user_id', userId), 'categories'),
-    must<{ category_id: string | null; amount: number }[]>(
-      db.from('transactions').select('category_id, amount').eq('user_id', userId).eq('type', 'expense').gte('date', monthFirst).lte('date', monthLast),
+    // '*' so these work before and after the migrations that add a category's kind and a
+    // transaction's to_account_id and goal_id (missing ones count as plain spending)
+    must<Pick<Category, 'id' | 'name' | 'kind'>[]>(db.from('categories').select('*').eq('user_id', userId), 'categories'),
+    must<ReminderSpend[]>(
+      fetchAll((first, last) =>
+        db.from('transactions').select('*').eq('user_id', userId).eq('type', 'expense').gte('date', monthFirst).lte('date', monthLast).order('id').range(first, last)
+      ),
       'transactions'
     ),
     must<{ key: string }[]>(db.from('sent_reminders').select('key').eq('user_id', userId), 'sent reminders'),
   ])
-  const spent = new Map<string, number>()
-  for (const t of spending) if (t.category_id) spent.set(t.category_id, (spent.get(t.category_id) ?? 0) + Math.round(Number(t.amount) * 100))
+  // counted as the Budgets page counts it: transfers and goal savings aren't spending
+  const spent = spentPerCategory(spending, kindsOf(categories))
   const named: ReminderBudget[] = budgets.map((b) => ({
     ...b,
     limit_amount: Number(b.limit_amount),
     categoryName: categories.find((c) => c.id === b.category_id)?.name ?? 'Category',
-    spent: (spent.get(b.category_id) ?? 0) / 100,
+    spent: spent.get(b.category_id) ?? 0,
   }))
   const done = new Set(already.map((r) => r.key))
   const due = remindersFor({ today, bills: bills.map((b) => ({ ...b, amount: Number(b.amount) })), budgets: named }).filter((r) => !done.has(r.key))

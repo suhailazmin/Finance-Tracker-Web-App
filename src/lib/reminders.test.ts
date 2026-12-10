@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { billsDueOn, remindersFor, type ReminderBill, type ReminderBudget } from './reminders'
+import { kindsOf } from './flow'
+import { billsDueOn, remindersFor, spentPerCategory, type ReminderBill, type ReminderBudget, type ReminderSpend } from './reminders'
 
 const bill = (description: string, day_of_month: number, over: Partial<ReminderBill> = {}): ReminderBill => ({
   id: description.toLowerCase(),
@@ -55,5 +56,44 @@ describe('remindersFor', () => {
 
   it('says nothing when nothing needs attention', () => {
     expect(remindersFor({ today, bills: [bill('TNB', 25)], budgets: [budget('Food', 100)] })).toEqual([])
+  })
+})
+
+describe('spentPerCategory', () => {
+  const kinds = kindsOf([
+    { id: 'food', kind: 'normal' },
+    { id: 'old', kind: undefined }, // before the kind column: normal
+    { id: 'savings', kind: 'transfer' },
+    { id: 'refund', kind: 'refund' },
+  ])
+  const t = (amount: number | string, over: Partial<ReminderSpend> = {}): ReminderSpend => ({ amount, type: 'expense', category_id: 'food', ...over })
+
+  it('counts purchases in each category, to the sen', () => {
+    const spent = spentPerCategory([t(186.4), t('23.50'), t(0.1), t(0.2), t(40, { category_id: 'old' })], kinds)
+    expect(Object.fromEntries(spent)).toEqual({ food: 210.2, old: 40 })
+  })
+
+  it('leaves out money moved to your own accounts or into a goal, whatever its category', () => {
+    const spent = spentPerCategory(
+      [
+        t(100),
+        t(500, { goal_id: 'emergency' }), // saved towards a goal, but filed under Food
+        t(450, { to_account_id: 'visa' }), // paying the card bill, filed under Food
+        t(300, { category_id: 'savings' }), // a transfer category, even with a budget left on it
+      ],
+      kinds
+    )
+    expect(Object.fromEntries(spent)).toEqual({ food: 100 })
+  })
+
+  it('isn’t lowered by refunds or income, and ignores uncategorized spending', () => {
+    const spent = spentPerCategory([t(80), t(30, { type: 'income', category_id: 'refund' }), t(30, { type: 'income' }), t(12, { category_id: null })], kinds)
+    expect(Object.fromEntries(spent)).toEqual({ food: 80 })
+  })
+
+  it('a goal-linked transfer no longer sets off a “budget used up” reminder', () => {
+    const spent = spentPerCategory([t(120), t(500, { goal_id: 'emergency' })], kinds)
+    const reminders = remindersFor({ today: new Date(2026, 11, 19), bills: [], budgets: [{ ...budget('Food', 0), spent: spent.get('food') ?? 0 }] })
+    expect(reminders).toEqual([])
   })
 })

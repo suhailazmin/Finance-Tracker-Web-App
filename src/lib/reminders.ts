@@ -1,6 +1,10 @@
 // What to remind someone about today: bills due tomorrow, and budgets that are nearly or already
 // used up. Shared by the daily reminder job (scripts/send-reminders.ts, run by GitHub Actions)
-// and the tests, so it has no imports: Node runs it directly.
+// and the tests. Node runs it directly, so it only imports ./flow.ts (with the .ts), which has no
+// imports of its own.
+
+import { flowOf, type Kinds } from './flow.ts'
+import type { Transaction } from './types.ts'
 
 export type ReminderBill = {
   id: string
@@ -14,6 +18,20 @@ export type ReminderBill = {
 }
 
 export type ReminderBudget = { id: string; category_id: string; limit_amount: number; categoryName: string; spent: number }
+
+export type ReminderSpend = Pick<Transaction, 'type' | 'category_id' | 'to_account_id' | 'goal_id'> & { amount: number | string }
+
+// What each category has spent, counted as the Budgets page counts it: money moved to your own
+// accounts or into a savings goal isn't spending, whatever its category, and refunds don't lower
+// any one category
+export function spentPerCategory(transactions: ReminderSpend[], kinds: Kinds): Map<string, number> {
+  const sen = new Map<string, number>()
+  for (const t of transactions) {
+    if (!t.category_id || flowOf(t, kinds) !== 'spending') continue
+    sen.set(t.category_id, (sen.get(t.category_id) ?? 0) + Math.round(Number(t.amount) * 100))
+  }
+  return new Map([...sen].map(([id, s]) => [id, s / 100]))
+}
 
 export type Reminder = {
   key: string // unique per thing and day/month, so nobody gets the same reminder twice
