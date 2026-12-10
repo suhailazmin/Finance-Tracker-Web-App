@@ -27,6 +27,7 @@ import { useSavingsGoals } from '../hooks/useSavingsGoals'
 import migrationSql from '../../supabase/migrations/20261127_recurring_transactions.sql?raw'
 import { sumRM } from '../lib/money'
 import { countsAsTransfer, kindsOf } from '../lib/totals'
+import { choicesFor } from '../lib/undo'
 import { toast } from 'sonner'
 import MoneyInput from '../components/MoneyInput'
 
@@ -37,8 +38,8 @@ export default function Recurring() {
   const { categories } = useCategories()
   const { rules } = useCategoryRules()
   const { items, loaded, error, missingTable, add, update, remove, setActive } = useRecurring()
-  const { active: activeAccounts } = useAccounts()
-  const { goals } = useSavingsGoals()
+  const { active: activeAccounts, withDeleted: accountNames } = useAccounts()
+  const { goals, withDeleted: goalNames } = useSavingsGoals()
 
   // transfers (to savings, card bills) aren't spending or income, but they do use up the money
   const kinds = kindsOf(categories)
@@ -101,8 +102,8 @@ export default function Recurring() {
                       key={item.id}
                       item={item}
                       categories={categories}
-                      accounts={activeAccounts}
-                      goals={goals}
+                      accounts={choicesFor(accountNames, item.account_id)}
+                      goals={choicesFor(goalNames, item.goal_id)}
                       rules={rules}
                       onUpdate={(input) => update(item.id, input)}
                       onRemove={() => remove(item.id, item.description)}

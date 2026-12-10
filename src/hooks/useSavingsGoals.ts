@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { deleteWithUndo } from '../lib/undo'
+import { hideWithUndo, named } from '../lib/undo'
 import { beginLoad, useRefreshVersion } from '../lib/refresh'
 import type { SavingsGoal, SavingsGoalInput, Transaction } from '../lib/types'
 import { baseFor, linkedAmounts, withLinked } from '../lib/goalLinks'
@@ -10,7 +10,8 @@ export function useSavingsGoals() {
   // reload when the user pulls to refresh
   const refreshVersion = useRefreshVersion()
   const [version, setVersion] = useState(0)
-  const [goals, setGoals] = useState<SavingsGoal[]>([])
+  // goals: not deleted. withDeleted: deleted ones too, named "… (deleted)", for old transactions.
+  const [all, setAll] = useState<SavingsGoal[]>([])
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
 
@@ -18,7 +19,8 @@ export function useSavingsGoals() {
     let ignore = false
     const done = beginLoad()
     ;(async () => {
-      const { data, error } = await supabase.from('savings_goals').select('id, name, target_amount, current_amount, target_date').order('name')
+      // '*' so it works before and after the soft-delete migration adds deleted_at
+      const { data, error } = await supabase.from('savings_goals').select('*').order('name')
       // transfers linked to a goal; before the goal-links migration there are none (the column is missing)
       const links = await supabase.from('transactions').select('goal_id, amount, type').not('goal_id', 'is', null)
       done()
@@ -30,7 +32,7 @@ export function useSavingsGoals() {
         target_amount: Number(g.target_amount),
         current_amount: Number(g.current_amount),
       }))
-      setGoals(withLinked(stored, linkedAmounts(links.error ? [] : ((links.data ?? []) as Pick<Transaction, 'goal_id' | 'amount' | 'type'>[]))))
+      setAll(withLinked(stored, linkedAmounts(links.error ? [] : ((links.data ?? []) as Pick<Transaction, 'goal_id' | 'amount' | 'type'>[]))))
       setLoaded(true)
     })()
     return () => {
@@ -40,6 +42,8 @@ export function useSavingsGoals() {
   }, [version, refreshVersion])
 
   const refresh = () => setVersion((v) => v + 1)
+  const goals = useMemo(() => all.filter((g) => !g.deleted_at), [all])
+  const withDeleted = useMemo(() => named(all), [all])
 
   async function add(input: SavingsGoalInput) {
     const { error } = await supabase.from('savings_goals').insert(input)
@@ -56,9 +60,9 @@ export function useSavingsGoals() {
     return friendlyError(error) || undefined
   }
 
-  // deletes at once; the toast offers Undo
+  // hidden at once, not removed: linked transfers keep pointing at it, so Undo brings its progress back
   async function remove(id: string, detail?: string) {
-    const error = await deleteWithUndo('savings_goals', id, 'Goal deleted', detail)
+    const error = await hideWithUndo('savings_goals', id, 'Goal deleted', detail)
     if (!error) refresh()
     return error
   }
@@ -69,5 +73,5 @@ export function useSavingsGoals() {
     return update(goal.id, { current_amount: next })
   }
 
-  return { goals, loaded, error, add, update, remove, contribute }
+  return { goals, withDeleted, loaded, error, add, update, remove, contribute }
 }
