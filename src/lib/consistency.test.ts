@@ -5,6 +5,7 @@ import { forecastMonth } from './forecast'
 import { linkedAmounts, withLinked } from './goalLinks'
 import { sumRM, toSen } from './money'
 import { countsAsTransfer, flowOf, forTotals, kindsOf, monthlyTotalsOf, spendingByCategory, spendingByDay, totalsOf } from './totals'
+import { spentPerCategory } from './reminders'
 import type { Account, Category, RecurringTransaction, SavingsGoal, Transaction } from './types'
 
 // Do the numbers agree with each other? Every figure Monetra shows is worked out here with the
@@ -13,6 +14,7 @@ import type { Account, Category, RecurringTransaction, SavingsGoal, Transaction 
 //   6-month trend and "vs last month"            monthlyTotalsOf
 //   spending by category chart, daily chart      spendingByCategory, spendingByDay (from forTotals)
 //   budgets                                      spentByCategory (from forTotals)
+//   budget reminders (daily job)                 spentPerCategory
 //   month-end forecast, per-budget forecasts     forecastMonth (from forTotals)
 //   account balances and net worth               balancesOf, netWorthOf
 //   savings goal progress                        linkedAmounts, withLinked
@@ -95,6 +97,7 @@ function everyFigure(transactions: Transaction[], recurring: RecurringTransactio
     byCategory: spendingByCategory(counted),
     byDay: spendingByDay(counted),
     budgets: spentByCategory(counted),
+    reminders: spentPerCategory(transactions, kinds),
     forecast: forecastMonth(counted, recurringBills, today),
     forecastFor: (categoryId: string) => forecastMonth(counted, recurringBills, today, categoryId),
     balances,
@@ -143,6 +146,8 @@ describe('a month worked out by hand', () => {
   it('charts and budgets: card purchases count once, paying the card bill not at all', () => {
     expect(Object.fromEntries(f.byCategory)).toEqual({ housing: 1200, food: 209.9, shopping: 259.9, '': 4 })
     expect(Object.fromEntries(f.budgets)).toEqual({ housing: 1200, food: 209.9, shopping: 259.9 })
+    // and the daily reminders see the same, so they never warn about a budget the app shows as fine
+    expect(Object.fromEntries(f.reminders)).toEqual(Object.fromEntries(f.budgets))
     expect(Object.fromEntries(f.byDay)).toEqual({ '2026-12-01': 1200, '2026-12-03': 186.4, '2026-12-04': 23.5, '2026-12-06': 259.9, '2026-12-07': 4 })
   })
 
@@ -209,7 +214,7 @@ const refund = (r: Random) => tx(day(r), 'Refund', r.money(300), 'income', { cat
 // every way Monetra records money moving between your own accounts
 function transfer(r: Random): Transaction {
   const amount = r.money(2000)
-  switch (r.int(0, 4)) {
+  switch (r.int(0, 5)) {
     case 0: {
       // a move between two accounts (Accounts page), sometimes into savings for a goal
       const from = r.pick(['maybank', 'tng', 'visa', 'asb'])
@@ -222,6 +227,12 @@ function transfer(r: Random): Transaction {
       return tx(day(r), 'Savings', amount, 'expense', { category_id: 'savings', account_id: r.pick(['maybank', null]), goal_id: r.chance(0.5) ? r.pick(['emergency', 'raya']) : null })
     case 3: // a card bill recorded as a category only
       return tx(day(r), 'CC payment', amount, 'expense', { category_id: 'card-payment', account_id: r.pick(['maybank', null]) })
+    case 4: // filed under an everyday category, but moved to your own account or into a goal
+      return tx(day(r), 'Moved', amount, 'expense', {
+        category_id: r.pick(spendingCategories),
+        account_id: 'maybank',
+        ...(r.chance(0.5) ? { goal_id: r.pick(['emergency', 'raya']) } : { to_account_id: r.pick(['asb', 'visa']) }),
+      })
     default: // taken back out of savings, sometimes from a goal
       return tx(day(r), 'From savings', amount, 'income', { category_id: 'from-savings', account_id: r.pick(['maybank', null]), goal_id: r.chance(0.5) ? r.pick(['emergency', 'raya']) : null })
   }
@@ -282,6 +293,8 @@ describe(`${RUNS} random months`, () => {
         expect(f.budgets.get(id) ?? 0, at).toBe(f.byCategory.get(id) ?? 0)
         expect(sen(f.forecastFor(id).spent), at).toBe(sen(f.budgets.get(id) ?? 0))
       }
+      // the budget reminders count exactly what the Budgets page shows
+      expect(Object.fromEntries(f.reminders), at).toEqual(Object.fromEntries(f.budgets))
       // the forecast starts from the month's expenses
       expect(sen(f.forecast.spent), at).toBe(sen(f.totals.expenses))
     }
@@ -300,6 +313,7 @@ describe(`${RUNS} random months`, () => {
       expect(withTransfers.byCategory, at).toEqual(without.byCategory)
       expect(withTransfers.byDay, at).toEqual(without.byDay)
       expect(withTransfers.budgets, at).toEqual(without.budgets)
+      expect(withTransfers.reminders, at).toEqual(without.reminders)
       expect(sen(withTransfers.forecast.projected), at).toBe(sen(without.forecast.projected))
       // and the money moved is reported as transfers
       const out = m.transfers.filter((t) => flowOf(t, kinds) === 'transfer-out')
