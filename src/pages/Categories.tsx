@@ -186,7 +186,7 @@ function CategoryRow({ category, onSave, onRemove }: RowProps) {
   function askToDelete() {
     setUsage(null)
     setConfirmOpen(true)
-    categoryUsage(category.id).then(setUsage)
+    categoryUsage(category).then(setUsage)
   }
 
   if (editing) {
@@ -262,7 +262,7 @@ function CategoryRow({ category, onSave, onRemove }: RowProps) {
         icon={Trash2}
         destructive
         title={`Delete “${category.name}”?`}
-        description={<UsageSummary usage={usage} />}
+        description={<UsageSummary usage={usage} category={category} />}
         confirmLabel="Delete category"
         onConfirm={onRemove}
       />
@@ -270,7 +270,15 @@ function CategoryRow({ category, onSave, onRemove }: RowProps) {
   )
 }
 
-function UsageSummary({ usage }: { usage: CategoryUsage | null }) {
+// What happens to the transactions that only count as a transfer or refund because of this category
+function recountedText(n: number, category: Category) {
+  if (category.kind === 'refund') return `${n === 1 ? '1 refund' : `${n} refunds`} will then count as income instead of lowering your spending.`
+  return category.type === 'income'
+    ? `${n} of them will then count as income, not a transfer, so your income goes up.`
+    : `${n} of them will then count as spending, not a transfer, so your expenses go up.`
+}
+
+function UsageSummary({ usage, category }: { usage: CategoryUsage | null; category: Category }) {
   if (!usage) return <>Checking what uses this category…</>
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
   if (usage.transactions + usage.budgets + usage.rules === 0) return <>Nothing uses this category yet, so it’s safe to delete.</>
@@ -278,6 +286,11 @@ function UsageSummary({ usage }: { usage: CategoryUsage | null }) {
     <span className="block space-y-1 text-left">
       {usage.transactions > 0 && (
         <span className="block">• {plural(usage.transactions, 'transaction')} will become Uncategorized (they’re kept).</span>
+      )}
+      {usage.recounted > 0 && (
+        <span className="block font-semibold text-foreground">
+          • {recountedText(usage.recounted, category)} To keep them as they are, rename this category instead.
+        </span>
       )}
       {usage.budgets > 0 && <span className="block">• {plural(usage.budgets, 'monthly budget')} will be deleted.</span>}
       {usage.rules > 0 && <span className="block">• {plural(usage.rules, 'auto-categorize rule')} will be deleted.</span>}

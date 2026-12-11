@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
 import { beginLoad, useRefreshVersion } from '../lib/refresh'
 import { friendlyError } from '../lib/errors'
-import { monthlyTotalsOf, type Kinds } from '../lib/totals'
+import { monthlyTotalsOf, totalsThroughDay, type Kinds } from '../lib/totals'
 import type { CategoryKind, TransactionType } from '../lib/types'
 
 export type MonthTotal = {
@@ -13,18 +13,20 @@ export type MonthTotal = {
   expenses: number
 }
 
-type Result = { key: string; totals: MonthTotal[]; error: string }
+type Result = { key: string; totals: MonthTotal[]; previousThroughDay: MonthTotal | null; error: string }
 type Row = { date: string; amount: number | string; type: TransactionType; category_id: string | null; to_account_id?: string | null; categories: { kind?: CategoryKind } | null }
 
-// Income and expense totals for the `count` months ending with `month` (oldest first)
-export function useMonthlyTotals(month: Date, count = 6) {
+// Income and expense totals for the `count` months ending with `month` (oldest first). With
+// `throughDay`, also the month before `month` counted only up to that day (previousThroughDay), to
+// compare a month that's still going with the same days last month.
+export function useMonthlyTotals(month: Date, count = 6, throughDay?: number) {
   // reload when the user pulls to refresh
   const refreshVersion = useRefreshVersion()
-  const [result, setResult] = useState<Result>({ key: '', totals: [], error: '' })
+  const [result, setResult] = useState<Result>({ key: '', totals: [], previousThroughDay: null, error: '' })
 
   const from = format(startOfMonth(addMonths(month, -(count - 1))), 'yyyy-MM-dd')
   const to = format(endOfMonth(month), 'yyyy-MM-dd')
-  const key = `${from}|${to}`
+  const key = `${from}|${to}|${throughDay ?? ''}`
 
   useEffect(() => {
     let ignore = false
@@ -47,13 +49,19 @@ export function useMonthlyTotals(month: Date, count = 6) {
       // each row brings its category's kind, so transfers and refunds count as on the dashboard
       const kinds: Kinds = new Map(rows.filter((r) => r.category_id).map((r) => [r.category_id!, r.categories?.kind ?? 'normal']))
       const months = Array.from({ length: count }, (_, i) => format(addMonths(parseISO(from), i), 'yyyy-MM'))
-      setResult({ key, totals: monthlyTotalsOf(rows, kinds, months), error: friendlyError(error) })
+      const previous = months.at(-2)
+      setResult({
+        key,
+        totals: monthlyTotalsOf(rows, kinds, months),
+        previousThroughDay: throughDay && previous ? totalsThroughDay(rows, kinds, previous, throughDay) : null,
+        error: friendlyError(error),
+      })
     })
     return () => {
       ignore = true
       done()
     }
-  }, [from, to, key, count, refreshVersion])
+  }, [from, to, key, count, throughDay, refreshVersion])
 
-  return { totals: result.totals, error: result.error, loading: result.key !== key }
+  return { totals: result.totals, previousThroughDay: result.previousThroughDay, error: result.error, loading: result.key !== key }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { endOfMonth, format, isSameMonth, parseISO, startOfMonth } from 'date-fns'
 import { ArrowDownLeft, ArrowUpRight, Download, Plus, Search, SearchX, Upload, Wallet, X, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
@@ -13,6 +13,7 @@ import TransactionForm from '../components/TransactionForm'
 import TransactionList from '../components/TransactionList'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
 import { useCategories } from '../hooks/useCategories'
@@ -127,14 +128,22 @@ export default function Transactions() {
     return message
   }
 
-  // The phone's "+" button links to #add: bring the form into view and focus the amount
+  // On phones the history comes first and the form opens when asked for: the "+" button (and every
+  // "Add a transaction" link) goes to #add. Computers always show the form beside the history.
+  // The address says whether it's open, so Back closes it too.
   const location = useLocation()
+  const navigate = useNavigate()
+  const adding = location.hash === '#add'
+  // bring the form into view and focus the amount, on every tap of "+" (each is a new location.key)
   useEffect(() => {
-    if (location.hash !== '#add') return
+    if (!adding) return
     const form = document.getElementById('add')
     form?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     form?.querySelector<HTMLInputElement>('input[data-money]')?.focus({ preventScroll: true })
-  }, [location.key, location.hash])
+  }, [adding, location.key])
+  const openAdd = () => navigate({ pathname: location.pathname, search: location.search, hash: '#add' })
+  // drop #add (keeping any filters), so the next tap on "+" opens it again
+  const closeAdd = () => navigate({ pathname: location.pathname, search: location.search }, { replace: true })
 
   const monthName = format(month, 'MMMM yyyy')
 
@@ -189,8 +198,17 @@ export default function Transactions() {
       )}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div id="add" className="scroll-mt-24 lg:sticky lg:top-24">
-          <SectionCard title="Add transaction" description="Categories are picked automatically" icon={Plus}>
+        <div id="add" className={cn('scroll-mt-24 lg:sticky lg:top-24', !adding && 'hidden lg:block')}>
+          <SectionCard
+            title="Add transaction"
+            description="Categories are picked automatically"
+            icon={Plus}
+            actions={
+              <Button variant="ghost" size="sm" className="lg:hidden" onClick={closeAdd}>
+                <X /> Close
+              </Button>
+            }
+          >
             <TransactionForm categories={categories} accounts={activeAccounts} goals={goals} rules={rules} onSubmit={handleAdd} />
           </SectionCard>
         </div>
@@ -334,7 +352,19 @@ export default function Transactions() {
                 </p>
               </div>
             ) : (
-              <EmptyState title="No transactions yet">Nothing recorded in {monthName}. Use the form to add one.</EmptyState>
+              <EmptyState
+                title="No transactions yet"
+                action={
+                  // phones: the form is folded away until asked for
+                  !adding && (
+                    <Button className="lg:hidden" onClick={openAdd}>
+                      <Plus /> Add a transaction
+                    </Button>
+                  )
+                }
+              >
+                Nothing recorded in {monthName}.<span className="hidden lg:inline"> Use the form to add one.</span>
+              </EmptyState>
             ))}
 
           <TransactionList

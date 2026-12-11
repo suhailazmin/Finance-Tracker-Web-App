@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { addMonths, format, startOfMonth } from 'date-fns'
+import { addMonths, format, getDaysInMonth, startOfMonth } from 'date-fns'
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -60,14 +60,15 @@ export default function Dashboard() {
   const [month, setMonth] = useState(() => startOfMonth(new Date()))
   const { categories } = useCategories()
   const { transactions, loading, error } = useTransactions(month)
-  const { totals } = useMonthlyTotals(month, 6)
+  // read the clock once; the forecast only applies to the month we're in
+  const [today] = useState(() => new Date())
+  const current = isCurrentMonth(month, today)
+  const { totals, previousThroughDay } = useMonthlyTotals(month, 6, current ? today.getDate() : undefined)
   const { budgets } = useBudgets(month)
   const { goals } = useSavingsGoals()
   const { items: recurring } = useRecurring()
   const accounts = useAccounts()
-  // read the clock once; the forecast only applies to the month we're in
-  const [today] = useState(() => new Date())
-  const showForecast = isCurrentMonth(month, today) && !loading
+  const showForecast = current && !loading
 
   // transfers between your own accounts aren't spending or income, and refunds lower spending
   // (src/lib/totals.ts); lists still show every transaction as it is
@@ -75,8 +76,20 @@ export default function Dashboard() {
   const counted = forTotals(transactions, kinds)
   const countedRecurring = recurring.filter((r) => !countsAsTransfer(r, kinds))
   const { income, expenses, surplus, refunds, transfersOut } = totalsOf(transactions, kinds)
-  const previous = totals.at(-2)
-  const previousName = format(addMonths(month, -1), 'MMMM')
+  // all of last month: what the month-end forecast is set against
+  const lastMonth = addMonths(month, -1)
+  const fullPrevious = totals.at(-2)
+  const fullPreviousName = format(lastMonth, 'MMMM')
+  // the tiles compare like with like: a month that's still going against the same days last month
+  // ("1–11 Nov"), so 11 days of spending don't look small next to all 30 of November's
+  const sameDays = current && today.getDate() < getDaysInMonth(lastMonth)
+  const previous = sameDays ? (previousThroughDay ?? undefined) : fullPrevious
+  const previousName = !sameDays
+    ? fullPreviousName
+    : today.getDate() === 1
+      ? `1 ${format(lastMonth, 'MMM')}`
+      : `1–${today.getDate()} ${format(lastMonth, 'MMM')}`
+  const previousIn = sameDays ? `for ${previousName}` : `in ${previousName}`
   const monthName = format(month, 'MMMM yyyy')
 
   const rate = income > 0 ? Math.round((surplus / income) * 100) : null
@@ -103,7 +116,7 @@ export default function Dashboard() {
             surplus={surplus}
             income={income}
             expenses={expenses}
-            current={isCurrentMonth(month, today)}
+            current={current}
             balance={{
               // before the accounts migration, or with no accounts yet, the card invites you to add them
               state: !accounts.loaded ? 'loading' : accounts.active.length === 0 ? 'none' : 'ready',
@@ -135,7 +148,7 @@ export default function Dashboard() {
             className="hidden sm:flex"
             value={rate === null ? '—' : `${rate}%`}
             icon={Percent}
-            delta={rate !== null && previousRate !== null ? rateChange(rate, previousRate, previousName) : undefined}
+            delta={rate !== null && previousRate !== null ? rateChange(rate, previousRate, previousName, previousIn) : undefined}
             detail={rate === null ? 'Add income to see it' : undefined}
           />
           <StatTile
@@ -172,8 +185,8 @@ export default function Dashboard() {
             forecast={forecastMonth(counted, countedRecurring, today)}
             month={month}
             income={income}
-            previousExpenses={previous?.expenses}
-            previousName={previousName}
+            previousExpenses={fullPrevious?.expenses}
+            previousName={fullPreviousName}
             className="lg:col-span-7"
           />
         </div>
@@ -280,12 +293,13 @@ function change(current: number, previous: number, previousName: string, upIsGoo
   }
 }
 
-// "Up from 61% in October": the old figure is easier to read than a change in percentage points
-function rateChange(rate: number, previousRate: number, previousName: string): Delta {
+// "Up from 61% in October" (or "for 1–11 Oct"): the old figure is easier to read than a change in
+// percentage points
+function rateChange(rate: number, previousRate: number, previousName: string, previousIn: string): Delta {
   const diff = rate - previousRate
   if (diff === 0) return { text: `Same as ${previousName}`, direction: 'flat' }
   return {
-    text: `${diff > 0 ? 'Up' : 'Down'} from ${previousRate}% in ${previousName}`,
+    text: `${diff > 0 ? 'Up' : 'Down'} from ${previousRate}% ${previousIn}`,
     direction: diff > 0 ? 'up' : 'down',
     good: diff > 0,
   }

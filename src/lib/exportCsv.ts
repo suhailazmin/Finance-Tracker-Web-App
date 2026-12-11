@@ -2,7 +2,8 @@ import Papa from 'papaparse'
 import { format, parseISO } from 'date-fns'
 import { supabase } from './supabase'
 import { fetchAll } from './fetchAll'
-import type { Category, TransactionType } from './types'
+import { linkedAmounts, withLinked } from './goalLinks'
+import type { Category, SavingsGoal, Transaction, TransactionType } from './types'
 import { applySearch, type SearchFilters } from './search'
 
 // CSV exports for backups and spreadsheets. Fetches every row (in pages), not just what's on screen.
@@ -111,11 +112,19 @@ export async function exportBudgets(categories: Category[]) {
   )
 }
 
+// As the Goals page shows them: deleted goals left out, and "Saved" including money from linked
+// transfers (only the part typed by hand is stored in the goal itself)
 export async function exportGoals() {
-  const rows = await readTable<{ name: string; target_amount: number; current_amount: number; target_date: string | null }>(
-    'savings_goals',
-    'name, target_amount, current_amount, target_date',
-    (q) => q.order('name')
+  // '*' so this works before and after the migration that adds deleted_at
+  const stored = await readTable<SavingsGoal>('savings_goals', '*', (q) => q.order('name'))
+  const links = await fetchAll<Pick<Transaction, 'goal_id' | 'amount' | 'type'>>((first, last) =>
+    supabase.from('transactions').select('goal_id, amount, type').not('goal_id', 'is', null).order('id').range(first, last)
+  )
+  // before the goal-links migration there's no goal_id column, so nothing is linked
+  if (links.error && !(links.error.code === '42703' && /goal_id/.test(links.error.message))) throw new Error(links.error.message)
+  const rows = withLinked(
+    stored.filter((g) => !g.deleted_at).map((g) => ({ ...g, target_amount: Number(g.target_amount), current_amount: Number(g.current_amount) })),
+    linkedAmounts(links.data)
   )
   return saveCsv(
     `monetra-savings-goals-${today()}.csv`,

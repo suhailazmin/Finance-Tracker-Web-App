@@ -24,8 +24,8 @@ type Props = {
   highlight?: string // search text to mark in descriptions
 }
 
-// Transactions grouped by day. Tap one for its details; edit inline; delete with Undo.
-// Used for the month view and for search results.
+// Transactions grouped by day. Tap one for its details, which has Edit and Delete; edit inline;
+// delete with Undo. Used for the month view and for search results.
 export default function TransactionList({ transactions, categories, accounts = [], goals = [], rules, onUpdate, onRemove, highlight }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [detailsId, setDetailsId] = useState<string | null>(null)
@@ -107,7 +107,7 @@ export default function TransactionList({ transactions, categories, accounts = [
                     />
                   </li>
                 ) : (
-                  <li key={t.id} className={cn('flex items-center gap-1 py-1.5 pr-5 pl-2 transition-colors hover:bg-muted/40', fresh.has(t.id) && 'row-new')}>
+                  <li key={t.id} className={cn('flex items-center gap-1 px-2 py-1.5 transition-colors hover:bg-muted/40 sm:pr-5', fresh.has(t.id) && 'row-new')}>
                     {/* the row itself opens the details */}
                     <button
                       type="button"
@@ -143,7 +143,9 @@ export default function TransactionList({ transactions, categories, accounts = [
                         {formatRM(t.amount)}
                       </p>
                     </button>
-                    <div className="flex">
+                    {/* one-click edit and delete where there's room; on phones they're in the
+                        details the row opens, so the description gets the full width */}
+                    <div className="hidden sm:flex">
                       <Button
                         variant="ghost"
                         size="icon"

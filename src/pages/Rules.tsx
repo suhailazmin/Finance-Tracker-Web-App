@@ -180,6 +180,7 @@ function ApplyToPast({ rules, categoryById }: { rules: CategoryRule[]; categoryB
   const [version, setVersion] = useState(0)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [loadError, setLoadError] = useState('')
   // reload when the user pulls to refresh
   const refreshVersion = useRefreshVersion()
 
@@ -189,9 +190,12 @@ function ApplyToPast({ rules, categoryById }: { rules: CategoryRule[]; categoryB
     // all of them: a few imported statements can leave more than the 1,000 one request returns
     fetchAll<Uncategorized>((first, last) =>
       supabase.from('transactions').select('id, description, type').is('category_id', null).order('id').range(first, last)
-    ).then(({ data }) => {
+    ).then(({ data, error }) => {
       done()
-      if (!ignore) setRows(data)
+      if (ignore) return
+      setRows(data)
+      // say so, rather than "0 uncategorized"
+      setLoadError(friendlyError(error))
     })
     return () => {
       ignore = true
@@ -225,6 +229,7 @@ function ApplyToPast({ rules, categoryById }: { rules: CategoryRule[]; categoryB
   }
 
   if (rows === null) return <p className="text-sm text-muted-foreground">Checking…</p>
+  if (loadError) return <ErrorAlert message={`Couldn’t check your uncategorized transactions. ${loadError}`} />
 
   return (
     <div className="space-y-3 text-sm">

@@ -155,11 +155,8 @@ export default function Layout() {
               <img src={monetraIcon} alt="" width={36} height={36} className="size-9 rounded-full bg-white/90 p-0.5" />
               Monetra
             </Link>
-            <p className="hidden text-sm text-muted-foreground lg:block">
-              Welcome back{email ? ',' : ''} <span className="font-bold text-foreground">{email.split('@')[0]}</span>
-            </p>
-
-            <div className="flex items-center gap-1">
+            {/* the Dashboard greets you; on desktop the bar holds only the controls, on the right */}
+            <div className="flex items-center gap-1 lg:ml-auto">
               {(!online || pending.length > 0) && (
                 <span
                   role="status"
