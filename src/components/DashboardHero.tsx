@@ -11,7 +11,8 @@ import InfoTip from './InfoTip'
 // The money you have across your accounts (minus what's owed on cards)
 export type Balance = { state: 'loading' | 'none' | 'ready'; total: number; owed: number; count: number }
 
-// Green card: your total balance as the headline number, with this month in one sentence above it
+// Green card: a greeting and your total balance as the headline number. This month's income and
+// spending are in the tiles right beside it, so they aren't repeated here.
 type Props = { month: Date; surplus: number; income: number; expenses: number; current: boolean; balance: Balance }
 
 export default function DashboardHero({ month, surplus, income, expenses, current, balance }: Props) {
@@ -27,17 +28,7 @@ export default function DashboardHero({ month, surplus, income, expenses, curren
 
       <div className="relative flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-white/85">{greeting} 👋</p>
-          <p className="mt-0.5 text-xs text-white/75">
-            {income === 0 && expenses === 0 ? (
-              <>Nothing recorded {current ? 'yet ' : ''}in {format(month, 'MMMM')}.</>
-            ) : (
-              <>
-                You earned <strong className="text-white">{formatRM(income)}</strong> and spent{' '}
-                <strong className="text-white">{formatRM(expenses)}</strong> {current ? 'so far in' : 'in'} {format(month, 'MMMM')}.
-              </>
-            )}
-          </p>
+          <p className="text-sm font-semibold text-white/85">{greeting}</p>
         </div>
         {/* bobs gently; a tap makes it wiggle (index.css "Motion") */}
         <img
