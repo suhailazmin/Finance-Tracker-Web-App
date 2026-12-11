@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import { format } from 'date-fns'
-import { chartColors } from '../../lib/chartTheme'
 import { formatRM } from '../../lib/format'
 import type { Category, Transaction } from '../../lib/types'
 import { sumRM } from '../../lib/money'
@@ -12,7 +11,10 @@ type Props = { transactions: Transaction[]; categories: Category[]; month?: Date
 // Small but non-zero shares show "<1%" rather than a misleading "0%"
 const formatShare = (share: number) => (share > 0 && share < 0.005 ? '<1%' : `${Math.round(share * 100)}%`)
 
-// Ranked horizontal bars: one hue for magnitude, the category's own colour only as a key dot
+// Uncategorized spending has no colour of its own: the same grey as its icon elsewhere
+const NO_CATEGORY = '#7b8a82'
+
+// Ranked horizontal bars, each in its category's colour so it matches the dot beside the name
 export default function CategoryBreakdown({ transactions, categories, month }: Props) {
   const categoryById = new Map(categories.map((c) => [c.id, c]))
   const totals = spendingByCategory(transactions) // refunds lower expenses, not one category
@@ -28,11 +30,12 @@ export default function CategoryBreakdown({ transactions, categories, month }: P
   return (
     <ul className={month ? 'space-y-1' : 'space-y-3'}>
       {rows.map((r) => {
+        const color = r.category?.color ?? NO_CATEGORY
         const bar = (
           <>
           <div className="flex items-baseline justify-between gap-3">
             <span className="flex items-center gap-1.5 text-foreground">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: r.category?.color ?? '#cbd5e1' }} />
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
               {r.category?.name ?? 'Uncategorized'}
             </span>
             <span className="whitespace-nowrap tabular-nums text-foreground">
@@ -45,7 +48,7 @@ export default function CategoryBreakdown({ transactions, categories, month }: P
           <div className="mt-1 h-2.5 rounded-r bg-muted">
             <div
               className="bar-fill h-full rounded-r"
-              style={{ width: `${(r.amount / max) * 100}%`, backgroundColor: chartColors.expenses }}
+              style={{ width: `${(r.amount / max) * 100}%`, backgroundColor: color }}
             />
           </div>
           </>
