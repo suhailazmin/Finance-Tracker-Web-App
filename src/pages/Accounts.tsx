@@ -238,19 +238,20 @@ function AccountRow({
 }) {
   const [editing, setEditing] = useState(false)
   const [confirm, setConfirm] = useState(false)
+  const [confirmArchive, setConfirmArchive] = useState(false)
+  const archive = async () => {
+    const error = await onSave({ archived: true })
+    if (!error) toast.success(`${account.name} archived`, { description: 'Its transactions are kept. Restore it any time.' })
+    return error
+  }
   if (editing) {
+    // archived accounts aren't in net worth, so archiving one that still holds money (or owes it) moves it
+    const left = Math.round(balance * 100) / 100
     return (
       <li className="space-y-3 px-5 py-4">
         <AccountForm initial={account} existing={existing} onSubmit={onSave} onCancel={() => setEditing(false)} />
         <div className="flex flex-wrap gap-2 border-t pt-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={async () => {
-              const error = await onSave({ archived: true })
-              if (!error) toast.success(`${account.name} archived`, { description: 'Its transactions are kept. Restore it any time.' })
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={() => (left === 0 ? archive() : setConfirmArchive(true))}>
             <Archive /> Archive
           </Button>
           <Button variant="outline" size="sm" onClick={() => setConfirm(true)} className="text-destructive hover:bg-destructive/10 hover:text-destructive">
@@ -266,6 +267,19 @@ function AccountRow({
           description="Its transactions stay and show it as deleted, and transfers still count as transfers, not spending. You can undo for a few seconds. To keep its history in balances, archive it instead."
           confirmLabel="Delete account"
           onConfirm={onRemove}
+        />
+        <ConfirmDialog
+          open={confirmArchive}
+          onOpenChange={setConfirmArchive}
+          icon={Archive}
+          title={`Archive ${account.name}?`}
+          description={
+            left > 0
+              ? `It still has ${formatRM(left)}. Archived accounts aren’t counted in your net worth, so it will go down by ${formatRM(left)}. If you’ve moved the money to another account, record that move first.`
+              : `You still owe ${formatRM(-left)} on it. Archived accounts aren’t counted in your net worth, so it will go up by ${formatRM(-left)}, as if this were paid. If you’ve paid it off, record the payment first.`
+          }
+          confirmLabel="Archive anyway"
+          onConfirm={archive}
         />
       </li>
     )

@@ -8,8 +8,10 @@ import { friendlyError } from '../lib/errors'
 // kind column exists (supabase/migrations/20261201_category_kinds.sql)
 export type CategoryInput = { name: string; type: TransactionType; color: string; kind?: CategoryKind }
 
-// What deleting a category would affect
-export type CategoryUsage = { transactions: number; budgets: number; rules: number }
+// What deleting a category would affect. recounted: transactions that only count as a transfer or
+// a refund because of this category, so once they're Uncategorized they count as plain spending or
+// income (ones linked to a goal or moved between two accounts stay transfers: src/lib/flow.ts)
+export type CategoryUsage = { transactions: number; budgets: number; rules: number; recounted: number }
 
 // Postgres "unique (user_id, name)" violation -> a message people understand
 function friendly(message: string, name: string) {
@@ -72,11 +74,23 @@ export function useCategories() {
 }
 
 // Counts shown in the delete confirmation
-export async function categoryUsage(id: string): Promise<CategoryUsage> {
+export async function categoryUsage({ id, kind }: Pick<Category, 'id' | 'kind'>): Promise<CategoryUsage> {
   const count = async (table: 'transactions' | 'budgets' | 'category_rules') => {
     const { count } = await supabase.from(table).select('id', { count: 'exact', head: true }).eq('category_id', id)
     return count ?? 0
   }
-  const [transactions, budgets, rules] = await Promise.all([count('transactions'), count('budgets'), count('category_rules')])
-  return { transactions, budgets, rules }
+  const recount = async () => {
+    if (kind !== 'transfer' && kind !== 'refund') return 0
+    // only income in a refund category is a refund
+    const inCategory = () => {
+      const q = supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('category_id', id)
+      return kind === 'refund' ? q.eq('type', 'income') : q
+    }
+    const unlinked = await inCategory().is('goal_id', null).is('to_account_id', null)
+    if (!unlinked.error) return unlinked.count ?? 0
+    // before the accounts and goal-links migrations nothing is linked, so every one changes
+    return (await inCategory()).count ?? 0
+  }
+  const [transactions, budgets, rules, recounted] = await Promise.all([count('transactions'), count('budgets'), count('category_rules'), recount()])
+  return { transactions, budgets, rules, recounted }
 }
