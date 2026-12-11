@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-dashboard.png" alt="Monetra dashboard on desktop: monthly surplus, stat tiles, your priorities and the month-end forecast" width="900" />
+  <img src="docs/screenshots/desktop-dashboard.png" alt="Monetra dashboard on desktop: a greeting and your total balance, stat tiles, your priorities and the month-end forecast" width="900" />
 </p>
 
 ## Screenshots
@@ -27,14 +27,14 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 
 | Statement import | Dark mode | Sign-in |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/phone-import.png" alt="Reviewing a bank CSV before importing, with categories filled in from rules" width="200" /> | <img src="docs/screenshots/phone-dark.png" alt="Transactions page in dark mode" width="200" /> | <img src="docs/screenshots/phone-login.png" alt="Sign-in page with Google and email options" width="200" /> |
+| <img src="docs/screenshots/phone-import.png" alt="Reviewing a bank CSV before importing, with categories filled in from rules" width="200" /> | <img src="docs/screenshots/phone-dark.png" alt="Transactions page in dark mode, with your history first" width="200" /> | <img src="docs/screenshots/phone-login.png" alt="Sign-in page with Google and email options" width="200" /> |
 
 <details>
 <summary>More: dark mode on desktop, and the Categories page</summary>
 <br />
 <img src="docs/screenshots/desktop-dashboard-dark.png" alt="Dashboard on desktop in dark mode" width="880" />
 <br /><br />
-<img src="docs/screenshots/desktop-categories.png" alt="Categories page with a colour picker and a live icon preview" width="880" />
+<img src="docs/screenshots/desktop-categories.png" alt="Categories page with a colour picker, a live icon preview and a transfer category" width="880" />
 </details>
 
 <sub>Screenshots use made-up sample data.</sub>
@@ -42,8 +42,8 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 ## Features
 
 ### Tracking
-- **Dashboard**: the monthly surplus (income minus spending, or the shortfall when spending is higher), income and expenses compared with the same days last month (all of last month, for a month that's over), how much of your income you kept, **your priorities**, the month-end forecast, recent transactions and spending by category (tap a category to see its transactions). The 6-month trend, daily spending and goals are one tap away under **More insights**
-- **Transactions**: add, edit and delete income and expenses, grouped by day with category icons. Amounts fill in from the right like an ATM, so there's no decimal point to type: `1` `2` `5` `0` is RM 12.50, and phones show the number pad. Tap one for its **details**: full description, amount, date, category, type, where it came from (added by you, imported, recurring) and when it was added, with a link to everything from the same merchant
+- **Dashboard**: a greeting by your first name and your **total balance** across your accounts (until you add accounts, the monthly surplus instead: income minus spending, or the shortfall when spending is higher), income and expenses compared with the same days last month (all of last month, for a month that's over), how much of your income you kept, what's in your savings goals, **your priorities**, the month-end forecast, recent transactions and spending by category (each bar in its category's colour; tap one to see its transactions). The 6-month trend, daily spending and goals are one tap away under **More insights**
+- **Transactions**: add, edit and delete income and expenses, grouped by day with category icons. Amounts fill in from the right like an ATM, so there's no decimal point to type: `1` `2` `5` `0` is RM 12.50, and phones show the number pad. Tap one for its **details**: full description, amount, date, category, type, where it came from (added by you, imported, recurring) and when it was added, with a link to everything from the same merchant. On a phone your history comes first and **+** opens the form, and edit and delete are in the details, so descriptions get the full width
 - **Scan a receipt**: tap **Scan receipt** above the form and take a photo (or pick one). Claude reads the total (the final total after SST and rounding, not the subtotal or the cash you handed over), the date, the shop and a likely category, and fills in the form for you to check before adding it. Your own auto-categorize rules still win. The photo isn't kept. Up to 20 scans with Claude per person a day; after that (or if Claude is unavailable) the receipt is **read on your phone instead**, free and private but less accurate, and the form says so. Needs the one-time setup in [Receipt scanning](#receipt-scanning)
 - **Search**: by merchant or by **exact amount** (`12.50` or `RM 12.50`), across every month, this month or **a date range**, combined with category and expense/income filters. Export saves exactly what's found
 - **Import bank statements (CSV)**: works with Maybank, CIMB, Touch ’n Go eWallet and other exports. Monetra finds the columns and reads Malaysian dates and amounts (`1,234.50`, `12.00-`, `CR`/`DR`). Before saving you see:
@@ -76,10 +76,10 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 
 ### Comfort and privacy
 - **Dark mode**: Light, Dark or System (follows your phone)
-- **Plain-language help**: a **?** next to terms like Monthly surplus, Kept from income, Month-end forecast and Your priorities explains them
+- **Plain-language help**: a **?** next to terms like Total balance, Kept from income, Month-end forecast and Your priorities explains them
 - **Getting started**: new accounts get a short checklist (first transaction, salary and bills, a budget, a savings goal) that ticks itself off and disappears when done
 - **Hide amounts**: one tap turns every RM figure into `RM ••••` for using the app in public
-- **Undo** instead of "Are you sure?" for deletes: the message names what was deleted ("Deleted “Uniqlo” · −RM 268.70 · Shopping · 19 Nov 2026") and stays for 10 seconds. Signing out and deleting a category still ask first
+- **Undo** instead of "Are you sure?" for deletes: the message names what was deleted ("Deleted “Uniqlo” · −RM 268.70 · Shopping · 19 Nov 2026") and stays for 10 seconds. Signing out and deleting a category still ask first. Deleting a transfer or refund category says how many of its transactions would then count as plain spending or income, and archiving an account that still holds money (or owes some) says how much your net worth would change
 - **Private by design**: Postgres row-level security means every user can only read and write their own data. The copy kept for offline use is deleted when you sign out
 - **Accessible charts**: chart colours are checked for colour-blind readers in both light and dark mode, every chart has a "Show as table" view, and status is always shown with an icon and words
 
@@ -149,7 +149,7 @@ Open http://localhost:5173 and create an account.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Start the dev server with hot reload (the offline service worker is off here) |
-| `npm run build` | Type-check and build for production into `dist/`, including the service worker |
+| `npm run build` | Type-check (TypeScript strict mode) and build for production into `dist/`, including the service worker |
 | `npm run preview` | Serve the production build locally. Use this to try offline mode |
 | `npm run lint` | Lint with Oxlint |
 | `npm test` | Run the tests for the money maths: budgets, goal plans, auto-categorize rules, forecasts, offline sync, and a check that every total, chart, budget, forecast, balance and goal agrees across thousands of random months (`npm run test:watch` reruns them as you edit) |
