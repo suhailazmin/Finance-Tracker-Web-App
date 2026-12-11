@@ -19,8 +19,8 @@ type Props = {
 }
 
 // "At this pace you'll spend about RM X this month". Every number says where it comes from, because
-// people make decisions with it: which days were used, everyday spending vs recurring bills, and
-// what can throw it off (too few days, one big purchase).
+// people make decisions with it: which days were used and what can throw it off (too few days, one
+// big purchase) are shown; the workings (everyday spending vs recurring bills) are one tap away.
 export default function ForecastCard({ forecast, month, income, previousExpenses, previousName, className }: Props) {
   const { spent, projected, everydaySpent, recurringSpent, refunds, everydayRate, everydayRest, upcomingRecurring, upcoming, daysElapsed, daysLeft, early, oneOff } =
     forecast
@@ -125,25 +125,6 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
         </div>
       </div>
 
-      {/* everyday spending and recurring bills, kept apart */}
-      <dl className="mt-4 space-y-2 text-sm">
-        <Line label="Everyday spending so far">
-          {formatRM(everydaySpent)} over {days(daysElapsed)} · about {formatRM(Math.round(everydayRate))} a day
-        </Line>
-        {daysLeft > 0 && (
-          <Line label="Everyday spending still expected">
-            about {formatRM(Math.round(everydayRest))} ({formatRM(Math.round(everydayRate))} × {days(daysLeft)} left)
-          </Line>
-        )}
-        {recurringSpent > 0 && <Line label="Recurring bills already added">{formatRM(recurringSpent)}</Line>}
-        {refunds > 0 && <Line label="Refunds, taken off once">−{formatRM(refunds)}</Line>}
-        {upcomingRecurring > 0 && (
-          <Line label="Recurring bills still to come">
-            {formatRM(upcomingRecurring)} · {upcomingNames}
-          </Line>
-        )}
-      </dl>
-
       {diff !== null && Math.abs(diff) >= 1 && (
         <p className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
           {diff > 0 ? <TrendingUp className="size-4 shrink-0" aria-hidden="true" /> : <TrendingDown className="size-4 shrink-0" aria-hidden="true" />}
@@ -156,7 +137,25 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
           <CircleHelp className="size-4" aria-hidden="true" />
           How this is worked out
         </summary>
-        <div className="mt-2 space-y-1.5 text-muted-foreground">
+        {/* the workings: everyday spending and recurring bills, kept apart */}
+        <dl className="mt-2 space-y-2">
+          <Line label="Everyday spending so far">
+            {formatRM(everydaySpent)} over {days(daysElapsed)} · about {formatRM(Math.round(everydayRate))} a day
+          </Line>
+          {daysLeft > 0 && (
+            <Line label="Everyday spending still expected">
+              about {formatRM(Math.round(everydayRest))} ({formatRM(Math.round(everydayRate))} × {days(daysLeft)} left)
+            </Line>
+          )}
+          {recurringSpent > 0 && <Line label="Recurring bills already added">{formatRM(recurringSpent)}</Line>}
+          {refunds > 0 && <Line label="Refunds, taken off once">−{formatRM(refunds)}</Line>}
+          {upcomingRecurring > 0 && (
+            <Line label="Recurring bills still to come">
+              {formatRM(upcomingRecurring)} · {upcomingNames}
+            </Line>
+          )}
+        </dl>
+        <div className="mt-3 space-y-1.5 text-muted-foreground">
           <p>
             What you’ve spent so far, plus your everyday spending rate for each day left, plus recurring bills that haven’t been
             added yet. Recurring bills like rent aren’t counted in the daily rate, so they aren’t repeated.
