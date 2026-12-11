@@ -7,6 +7,7 @@ import SectionCard from './SectionCard'
 import { chartColors } from '../lib/chartTheme'
 import { formatRM } from '../lib/format'
 import type { Forecast } from '../lib/forecast'
+import { safeToSave } from '../lib/priorities'
 
 type Props = {
   forecast: Forecast
@@ -69,7 +70,8 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
               </>
             ) : (
               <>
-                About <strong>{formatRM(Math.round(income - projected))}</strong> of this month’s income left at month end
+                {/* rounded as "You can safely save" rounds it, so the two cards show the same figure */}
+                About <strong>{formatRM(safeToSave(income - projected))}</strong> of this month’s income left at month end
               </>
             )}
           </span>

@@ -109,6 +109,19 @@ export function monthlyTotalsOf<T extends Pick<Transaction, 'type' | 'category_i
   })
 }
 
+// A month (yyyy-MM) counted only up to `day`: what to compare a month that's still going with, so
+// 11 days of December are set against 1–11 November, not all of November
+export function totalsThroughDay<T extends Pick<Transaction, 'type' | 'category_id' | 'amount' | 'to_account_id' | 'date'>>(
+  transactions: T[],
+  kinds: Kinds,
+  month: string,
+  day: number
+): { month: string; income: number; expenses: number } {
+  const upTo = `${month}-${String(day).padStart(2, '0')}`
+  const early = transactions.filter((t) => String(t.date).slice(0, 7) === month && String(t.date).slice(0, 10) <= upTo)
+  return monthlyTotalsOf(early, kinds, [month])[0]
+}
+
 // A recurring item that moves money to your own accounts rather than paying a bill
 // (a transfer category, or linked to a savings goal), so the forecast and Recurring don't treat it as a bill
 export const countsAsTransfer = (r: Pick<RecurringTransaction, 'category_id' | 'goal_id'>, kinds: Kinds) =>

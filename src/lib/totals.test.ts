@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { forecastMonth } from './forecast'
-import { amountLook, flowOf, forTotals, kindsOf, totalsOf } from './totals'
+import { amountLook, flowOf, forTotals, kindsOf, monthlyTotalsOf, totalsOf, totalsThroughDay } from './totals'
 import { spentByCategory } from './budget'
 import type { Category, Transaction } from './types'
 
@@ -89,5 +89,32 @@ describe('amountLook', () => {
     expect(amountLook(tx(500, 'savings'), kinds)).toMatchObject({ sign: '⇄ ', className: 'text-muted-foreground' })
     expect(amountLook(tx(40, 'refund', 'income'), kinds)).toMatchObject({ sign: '+', label: 'Refund (lowers your spending)' })
     expect(amountLook(tx(300, 'food'), kinds)).toMatchObject({ sign: '−', label: 'Expense' })
+  })
+})
+
+describe('totalsThroughDay', () => {
+  const on = (date: string, t: Transaction) => ({ ...t, date })
+  const november = [
+    on('2026-11-01', tx(5200, 'salary', 'income')),
+    on('2026-11-03', tx(120, 'food')),
+    on('2026-11-11', tx(80, 'food')),
+    on('2026-11-12', tx(300, 'food')), // the day after: not counted for "1–11 Nov"
+    on('2026-11-05', tx(500, 'savings')), // a transfer, never counted
+    on('2026-11-08', tx(30, 'refund', 'income')), // lowers spending
+    on('2026-11-29', tx(650, 'salary', 'income')),
+    on('2026-10-31', tx(999, 'food')), // another month
+    on('2026-12-01', tx(999, 'food')),
+  ]
+
+  it('counts a month only up to that day, the same way as everywhere else', () => {
+    expect(totalsThroughDay(november, kinds, '2026-11', 11)).toEqual({ month: '2026-11', income: 5200, expenses: 170 })
+    expect(totalsThroughDay(november, kinds, '2026-11', 1)).toEqual({ month: '2026-11', income: 5200, expenses: 0 })
+  })
+
+  it('past the month’s last day, it’s the whole month', () => {
+    const whole = monthlyTotalsOf(november, kinds, ['2026-11'])[0]
+    expect(totalsThroughDay(november, kinds, '2026-11', 30)).toEqual(whole)
+    expect(totalsThroughDay(november, kinds, '2026-11', 31)).toEqual(whole)
+    expect(whole).toEqual({ month: '2026-11', income: 5850, expenses: 470 })
   })
 })
