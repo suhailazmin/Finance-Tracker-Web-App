@@ -34,8 +34,9 @@ export const MAX_PRIORITIES = 5
 
 const ORDER: Record<PriorityTone, number> = { danger: 0, warning: 1, good: 2 }
 
-// What's left of this month's income after expected spending, rounded down to RM 10 so the
-// "safe to save" figure never promises more than the forecast
+// What's left of this month's income after expected spending, rounded down to RM 10 so it never
+// promises more than the forecast. The forecast card's "income left at month end" uses it too, so
+// the two cards always show the same figure.
 export const safeToSave = (leftover: number) => Math.max(0, Math.floor(leftover / 10) * 10)
 
 export function buildPriorities(input: PriorityInput): Priority[] {
