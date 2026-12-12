@@ -1,6 +1,5 @@
 // On a phone, Accounts, Savings goals and Auto-categorize show what you have first and fold their
 // forms away until you ask for one, like Transactions. On a computer the forms are always there.
-// (Card titles aren't headings, so they're found by their text.)
 import { test, expect, isPhone } from './test'
 
 const forms = [
@@ -18,14 +17,14 @@ for (const f of forms) {
     const button = page.getByRole('button', { name: f.button, exact: true }).and(page.locator(`:not(${f.form} *)`))
 
     if (!isPhone(testInfo)) {
-      await expect(form.getByText(f.heading, { exact: true }).first()).toBeVisible()
+      await expect(form.getByRole('heading', { level: 2, name: f.heading, exact: true })).toBeVisible()
       await expect(button).toBeHidden()
       return
     }
     await expect(form).toBeHidden()
     await button.click()
     await expect(page).toHaveURL(new RegExp(`${f.form}$`))
-    await expect(form.getByText(f.heading, { exact: true }).first()).toBeVisible()
+    await expect(form.getByRole('heading', { level: 2, name: f.heading, exact: true })).toBeVisible()
     await expect(form.locator(':focus')).toHaveCount(1) // ready to type
 
     await form.getByRole('button', { name: 'Close' }).click()
