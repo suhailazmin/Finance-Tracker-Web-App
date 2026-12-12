@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { endOfMonth, format, isSameMonth, parseISO, startOfMonth } from 'date-fns'
 import { ArrowDownLeft, ArrowUpRight, Download, Plus, Search, SearchX, Upload, Wallet, X, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
@@ -10,6 +10,7 @@ import PageHeader from '../components/PageHeader'
 import SectionCard from '../components/SectionCard'
 import SegmentedControl from '../components/SegmentedControl'
 import TransactionForm from '../components/TransactionForm'
+import { usePhoneForm } from '../hooks/usePhoneForm'
 import TransactionList from '../components/TransactionList'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -131,19 +132,7 @@ export default function Transactions() {
   // On phones the history comes first and the form opens when asked for: the "+" button (and every
   // "Add a transaction" link) goes to #add. Computers always show the form beside the history.
   // The address says whether it's open, so Back closes it too.
-  const location = useLocation()
-  const navigate = useNavigate()
-  const adding = location.hash === '#add'
-  // bring the form into view and focus the amount, on every tap of "+" (each is a new location.key)
-  useEffect(() => {
-    if (!adding) return
-    const form = document.getElementById('add')
-    form?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    form?.querySelector<HTMLInputElement>('input[data-money]')?.focus({ preventScroll: true })
-  }, [adding, location.key])
-  const openAdd = () => navigate({ pathname: location.pathname, search: location.search, hash: '#add' })
-  // drop #add (keeping any filters), so the next tap on "+" opens it again
-  const closeAdd = () => navigate({ pathname: location.pathname, search: location.search }, { replace: true })
+  const { open: adding, show: openAdd, hide: closeAdd } = usePhoneForm('#add', 'input[data-money]')
 
   const monthName = format(month, 'MMMM yyyy')
 

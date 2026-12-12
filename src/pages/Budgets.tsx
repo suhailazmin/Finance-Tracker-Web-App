@@ -51,6 +51,7 @@ export default function Budgets() {
 
   const totalLimit = sumRM(budgets.map((b) => b.limit_amount))
   const totalSpent = sumRM(budgets.map((b) => spentIn.get(b.category_id) ?? 0))
+  const totalProjected = isCurrentMonth(month, today) ? sumRM(budgets.map((b) => projectedFor(b.category_id) ?? 0)) : undefined
   const pace = monthProgress(month)
   const previousName = format(addMonths(month, -1), 'MMMM')
 
@@ -81,7 +82,7 @@ export default function Budgets() {
             </p>
           }
         >
-          <BudgetMeter spent={totalSpent} limit={totalLimit} pace={pace} />
+          <BudgetMeter spent={totalSpent} limit={totalLimit} pace={pace} projected={totalProjected} />
           {pace > 0 && pace < 1 && (
             <p className="mt-2 text-xs text-muted-foreground">
               The grey line marks today: {Math.round(pace * 100)}% of {format(month, 'MMMM')} has passed.
@@ -178,12 +179,11 @@ function BudgetRow({ category, budget, spent, pace, projected, onSave, onRemove 
 
       {budget && !editing && (
         <div className="mt-3">
-          <BudgetMeter spent={spent} limit={budget.limit_amount} pace={pace} />
+          <BudgetMeter spent={spent} limit={budget.limit_amount} pace={pace} projected={projected} />
           {projected !== undefined && projected > 0 && spent <= budget.limit_amount && (
             <p className={`mt-1.5 text-xs ${projected > budget.limit_amount ? 'font-semibold text-brand-orange-ink' : 'text-muted-foreground'}`}>
-              {projected > budget.limit_amount
-                ? `Heading over: about ${formatRM(Math.round(projected))} by month end at this pace`
-                : `About ${formatRM(Math.round(projected))} by month end at this pace`}
+              About {formatRM(Math.round(projected))} by month end at this pace
+              {projected > budget.limit_amount && `, ${formatRM(Math.max(1, Math.round(projected - budget.limit_amount)))} over the limit`}
             </p>
           )}
         </div>

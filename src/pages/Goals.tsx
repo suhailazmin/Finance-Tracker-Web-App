@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { addMonths, startOfMonth } from 'date-fns'
-import { LifeBuoy, Minus, Pencil, PiggyBank, Plus, Trash2 } from 'lucide-react'
+import { LifeBuoy, Minus, Pencil, PiggyBank, Plus, Trash2, X } from 'lucide-react'
 import { ErrorAlert, FormMessage } from '../components/Feedback'
 import GoalForm from '../components/GoalForm'
 import PageHeader from '../components/PageHeader'
@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button'
 import GoalProgress from '../components/GoalProgress'
 import { useMonthlyTotals } from '../hooks/useMonthlyTotals'
 import { useSavingsGoals } from '../hooks/useSavingsGoals'
+import { usePhoneForm } from '../hooks/usePhoneForm'
+import { cn } from '@/lib/utils'
 import { formatRM } from '../lib/format'
 import { celebrate } from '../lib/motion'
 import { EMERGENCY_FUND_NAME, averageMonthlyExpenses, roundUpTo100 } from '../lib/goals'
@@ -23,6 +25,9 @@ const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/
 export default function Goals() {
   const { goals, loaded, error, add, update, remove, contribute } = useSavingsGoals()
   const hasEmergencyFund = goals.some((g) => g.name.trim().toLowerCase() === EMERGENCY_FUND_NAME.toLowerCase())
+  // phones: the new-goal form is folded away until asked for, unless there are no goals yet
+  const newGoal = usePhoneForm('#add')
+  const folds = loaded && goals.length > 0
 
   return (
     <div className="space-y-6">
@@ -48,9 +53,26 @@ export default function Goals() {
         </div>
       )}
 
-      <SectionCard title="New goal" icon={Plus}>
-        <GoalForm onSubmit={add} />
-      </SectionCard>
+      {folds && !newGoal.open && (
+        <Button variant="outline" className="lg:hidden" onClick={newGoal.show}>
+          <Plus /> New goal
+        </Button>
+      )}
+      <div id="add" className={cn('scroll-mt-24', folds && !newGoal.open && 'hidden lg:block')}>
+        <SectionCard
+          title="New goal"
+          icon={Plus}
+          actions={
+            folds && (
+              <Button variant="ghost" size="sm" className="lg:hidden" onClick={newGoal.hide}>
+                <X /> Close
+              </Button>
+            )
+          }
+        >
+          <GoalForm onSubmit={add} />
+        </SectionCard>
+      </div>
     </div>
   )
 }
