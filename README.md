@@ -153,8 +153,11 @@ Open http://localhost:5173 and create an account.
 | `npm run preview` | Serve the production build locally. Use this to try offline mode |
 | `npm run lint` | Lint with Oxlint |
 | `npm test` | Run the tests for the money maths: budgets, goal plans, auto-categorize rules, forecasts, offline sync, and a check that every total, chart, budget, forecast, balance and goal agrees across thousands of random months (`npm run test:watch` reruns them as you edit) |
+| `npm run test:e2e` | Run the browser tests: the real app in Chromium, at desktop and phone sizes, against a fake database with made-up data, so nothing reaches Supabase. They open every page, add, edit and delete a transaction, import a statement (twice, to check nothing is added again), check the Dashboard's numbers, greeting, category colours and forecast, and add up a month of more than 1,000 transactions. The first time, run `npx playwright install chromium` |
 
-Every pull request runs the tests, lint and a production build on GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+Every pull request runs the tests, lint, a production build and the browser tests on GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). When a browser test fails, the run's **playwright-report** download shows what the page looked like.
+
+**Keeping packages up to date:** every Monday, [Dependabot](.github/dependabot.yml) opens a pull request into `staging` when a package or GitHub Action has a new version: minor and patch updates together, a major update on its own. CI checks it like any other pull request; merge it if it's green, then publish as usual. Dependabot's separate security alerts are off for this repository; they can be switched on under **Settings → Code security**.
 
 ## Deploying
 
@@ -176,7 +179,7 @@ feature branch ──PR──▶ staging ──PR──▶ main
 | `main` | The live app; every merge goes to production. The default branch. | `finance-tracker-web-app-2msr.vercel.app` |
 | `staging` | Where changes are tried before going live. | `finance-tracker-web-app-2msr-git-staging-azmin.vercel.app` (behind Vercel sign-in) |
 
-1. **Build** the feature on its own branch, made from `staging` (e.g. `feat/receipt-scan`). Before opening a PR, run `npm test`, `npm run lint` and `npm run build`.
+1. **Build** the feature on its own branch, made from `staging` (e.g. `feat/receipt-scan`). Before opening a PR, run `npm test`, `npm run lint`, `npm run build` and `npm run test:e2e`.
 2. **Open a pull request into `staging`.** Vercel adds a preview link for the PR itself.
 3. **Merge it.** If it adds a file in `supabase/migrations/`, run that file in the **staging** project's SQL Editor. Vercel deploys `staging` in about a minute; try the change there, on your phone too. Delete the feature branch.
 4. **Repeat** for more changes. They collect on `staging` while the live app stays as it is. Fix anything that isn't right with another PR into `staging`.
@@ -272,6 +275,7 @@ src/
 │                    CSV import/export, categorization rules, offline outbox, theme, hide-amounts, undo
 ├── auth/            Session context and the route guard
 └── assets/          Monetra logos
+e2e/                 Browser tests (Playwright), with a fake Supabase and made-up data
 supabase/
 ├── schema.sql       Database tables, security policies and new-user defaults
 └── migrations/      Changes for databases created from an older schema

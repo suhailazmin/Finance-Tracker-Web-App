@@ -1,0 +1,34 @@
+# Dependabot opens a pull request into staging when a package or GitHub Action has a new version,
+# once a week. Minor and patch updates come together in one pull request; a major update (which
+# may need code changes) gets its own. CI checks each one like any other pull request.
+# (Security alerts are a separate setting, under Settings → Code security.)
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: staging
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Kuala_Lumpur
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: deps
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: staging
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Kuala_Lumpur
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
