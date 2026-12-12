@@ -12,6 +12,8 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
 import { useCategories } from '../hooks/useCategories'
 import { useCategoryRules } from '../hooks/useCategoryRules'
+import { usePhoneForm } from '../hooks/usePhoneForm'
+import { cn } from '@/lib/utils'
 import { findRule, normalizeKeyword } from '../lib/categorize'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
@@ -26,6 +28,9 @@ export default function Rules() {
   const { categories } = useCategories()
   const { rules, error, add, remove } = useCategoryRules()
   const categoryById = new Map(categories.map((c) => [c.id, c]))
+  // phones: the add form is folded away until asked for, and your rules come before "Try it".
+  // Computers keep the form and the two tools side by side, with your rules below.
+  const addRule = usePhoneForm('#add')
 
   return (
     <div className="space-y-6">
@@ -40,24 +45,45 @@ export default function Rules() {
       />
       {error && <ErrorAlert message={error} />}
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <SectionCard title="Add a rule" icon={Plus}>
-          <AddRuleForm rules={rules} categories={categories} onAdd={add} />
-        </SectionCard>
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
+        {!addRule.open && (
+          <Button variant="outline" className="order-1 self-start lg:hidden" onClick={addRule.show}>
+            <Plus /> Add a rule
+          </Button>
+        )}
+        <div id="add" className={cn('order-2 scroll-mt-24 lg:order-none', !addRule.open && 'hidden lg:block')}>
+          <SectionCard
+            title="Add a rule"
+            icon={Plus}
+            actions={
+              <Button variant="ghost" size="sm" className="lg:hidden" onClick={addRule.hide}>
+                <X /> Close
+              </Button>
+            }
+          >
+            <AddRuleForm rules={rules} categories={categories} onAdd={add} />
+          </SectionCard>
+        </div>
 
-        <div className="grid gap-6">
-          <SectionCard title="Try it" description="See which rule a description would match" icon={FlaskConical} tone="orange">
+        {/* on phones these two join the column above (3rd and 5th); on computers they stack on the right */}
+        <div className="contents lg:grid lg:gap-6">
+          <SectionCard title="Try it" description="See which rule a description would match" icon={FlaskConical} tone="orange" className="order-5 lg:order-none">
             <RuleTester rules={rules} categoryById={categoryById} />
           </SectionCard>
-          <SectionCard title="Categorize past transactions" icon={History} tone="orange">
+          <SectionCard title="Categorize past transactions" icon={History} tone="orange" className="order-3 lg:order-none">
             <ApplyToPast rules={rules} categoryById={categoryById} />
           </SectionCard>
         </div>
-      </div>
 
-      <SectionCard title="Your rules" icon={ListChecks} actions={<Badge variant="secondary">{rules.length}</Badge>}>
-        <RuleList rules={rules} categories={categories} onRemove={remove} />
-      </SectionCard>
+        <SectionCard
+          title="Your rules"
+          icon={ListChecks}
+          actions={<Badge variant="secondary">{rules.length}</Badge>}
+          className="order-4 lg:order-none lg:col-span-2"
+        >
+          <RuleList rules={rules} categories={categories} onRemove={remove} />
+        </SectionCard>
+      </div>
     </div>
   )
 }

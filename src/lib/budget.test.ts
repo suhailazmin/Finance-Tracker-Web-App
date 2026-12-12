@@ -38,6 +38,35 @@ describe('budgetStatus', () => {
   it('treats a zero limit as nothing used rather than dividing by zero', () => {
     expect(budgetStatus(100, 0)).toBe('good')
   })
+
+  it('is heading over when the month-end forecast passes the limit, however little is used', () => {
+    // RM 199.90 of RM 400 (50%) early in the month, on course for about RM 516
+    expect(budgetStatus(199.9, 400, 516)).toBe('heading')
+    expect(budgetStatus(0, 500, 500.01)).toBe('heading')
+    // and that beats "close to the limit"
+    expect(budgetStatus(450, 500, 620)).toBe('heading')
+  })
+
+  it('keeps the usual status when the forecast stays within the limit', () => {
+    expect(budgetStatus(199.9, 400, 400)).toBe('good')
+    expect(budgetStatus(450, 500, 499)).toBe('warning')
+  })
+
+  it('says over, not heading over, once the limit is passed', () => {
+    expect(budgetStatus(520, 500, 900)).toBe('over')
+  })
+
+  it('agrees with the Dashboard’s priorities about which budgets are heading over', () => {
+    const cases: [number, number, number][] = [
+      [199.9, 400, 516], [450, 500, 620], [100, 500, 499.99], [100, 500, 500], [100, 500, 500.01], [520, 500, 900], [0, 300, 0],
+    ]
+    for (const [spent, limit, projected] of cases) {
+      const outlook = budgetOutlook(spent, projected, limit)
+      const status = budgetStatus(spent, limit, projected)
+      expect(status === 'heading', `${spent}/${limit}→${projected}`).toBe(outlook === 'heading-over')
+      expect(status === 'over', `${spent}/${limit}→${projected}`).toBe(outlook === 'over')
+    }
+  })
 })
 
 describe('spentByCategory', () => {

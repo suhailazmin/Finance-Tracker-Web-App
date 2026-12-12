@@ -8,10 +8,12 @@ type Props = {
   limit: number
   // 0–1: how far through the month we are; draws a "today" marker
   pace?: number
+  // month-end forecast (month in progress only): past the limit, the status says "Heading over"
+  projected?: number
 }
 
-export default function BudgetMeter({ spent, limit, pace }: Props) {
-  const status = budgetStatus(spent, limit)
+export default function BudgetMeter({ spent, limit, pace, projected }: Props) {
+  const status = budgetStatus(spent, limit, projected)
   const style = statusStyle[status]
   const used = limit > 0 ? spent / limit : 0
   const left = sumRM([limit, -spent])
