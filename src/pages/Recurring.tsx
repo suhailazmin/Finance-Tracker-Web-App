@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { addMonths, format, isAfter, startOfDay, startOfMonth } from 'date-fns'
 import { Check, Copy, DatabaseZap, Pause, Pencil, Play, Plus, Repeat, Trash2 } from 'lucide-react'
 import CategoryIcon from '../components/CategoryIcon'
+import DetailsSheet, { DetailList, DetailRow } from '../components/DetailsSheet'
 import EmptyState from '../components/EmptyState'
 import { ErrorAlert, FormMessage } from '../components/Feedback'
 import Field from '../components/Field'
@@ -336,6 +337,7 @@ type RowProps = {
 function RecurringRow({ item, categories, accounts, goals, rules, onUpdate, onRemove, onToggle }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [details, setDetails] = useState(false)
   const category = categories.find((c) => c.id === item.category_id)
 
   if (editing) {
@@ -361,71 +363,137 @@ function RecurringRow({ item, categories, accounts, goals, rules, onUpdate, onRe
     )
   }
 
+  const account = accounts.find((a) => a.id === item.account_id)
+  const goal = goals.find((g) => g.id === item.goal_id)
+  const amount = (
+    <>
+      {item.type === 'income' ? '+' : '−'}
+      {formatRM(item.amount)}
+    </>
+  )
+  const schedule = `Monthly on the ${ordinal(item.day_of_month)}`
+  const status = !item.active ? (
+    <Badge variant="outline">Paused</Badge>
+  ) : item.auto_add ? (
+    <Badge variant="secondary">Auto</Badge>
+  ) : (
+    <Badge className="bg-brand-orange/20 text-brand-orange-ink">Ask first</Badge>
+  )
+  async function toggle() {
+    setBusy(true)
+    await onToggle()
+    setBusy(false)
+  }
+
   return (
-    // two lines, so a phone has room for the name, schedule, amount and three buttons:
-    // name + badge + amount on top, schedule + actions underneath
-    <li className={cn('flex items-start gap-3 px-5 py-3', !item.active && 'opacity-60')}>
-      <CategoryIcon category={category} className="mt-0.5" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-3">
-          <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold">
-            <span className="wrap-break-word">{item.description}</span>
-            {!item.active ? (
-              <Badge variant="outline">Paused</Badge>
-            ) : item.auto_add ? (
-              <Badge variant="secondary">Auto</Badge>
+    <li className={cn('flex items-center gap-1 px-2 py-1.5 transition-colors hover:bg-muted/40 sm:pr-5', !item.active && 'opacity-60')}>
+      <DetailsSheet
+        open={details}
+        onOpenChange={setDetails}
+        icon={<CategoryIcon category={category} className="size-11" />}
+        title={item.description}
+        description={schedule}
+      >
+        <p className={cn('mt-4 text-3xl font-extrabold tracking-tight', item.type === 'income' ? 'text-primary' : 'text-foreground')}>
+          {amount}
+        </p>
+        <DetailList>
+          <DetailRow label="Type">{item.type === 'income' ? 'Income' : 'Expense'}</DetailRow>
+          <DetailRow label="Category">{category?.name ?? 'Uncategorized'}</DetailRow>
+          {account && <DetailRow label="Account">{account.name}</DetailRow>}
+          {goal && <DetailRow label="Savings goal">{item.type === 'income' ? `Taken from ${goal.name}` : `Counts towards ${goal.name}`}</DetailRow>}
+          <DetailRow label="Next">{item.active ? format(nextOccurrence(item), 'EEE, d MMM yyyy') : 'Paused'}</DetailRow>
+          <DetailRow label="Adding it">{item.auto_add ? 'Automatically' : 'Asks you first'}</DetailRow>
+        </DetailList>
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <Button
+            onClick={() => {
+              setDetails(false)
+              setEditing(true)
+            }}
+          >
+            <Pencil /> Edit
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={toggle}>
+            {item.active ? (
+              <>
+                <Pause /> Pause
+              </>
             ) : (
-              <Badge className="bg-brand-orange/20 text-brand-orange-ink">Ask first</Badge>
+              <>
+                <Play /> Resume
+              </>
             )}
-          </p>
-          <p className={cn('text-sm font-extrabold whitespace-nowrap', item.type === 'income' ? 'text-primary' : 'text-foreground')}>
-            {item.type === 'income' ? '+' : '−'}
-            {formatRM(item.amount)}
-          </p>
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setDetails(false)
+              void onRemove()
+            }}
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2 /> Delete
+          </Button>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-muted-foreground">
-            Monthly on the {ordinal(item.day_of_month)}
+      </DetailsSheet>
+      {/* the row itself opens the details */}
+      <button
+        type="button"
+        onClick={() => setDetails(true)}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-1.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        aria-haspopup="dialog"
+      >
+        <CategoryIcon category={category} />
+        {/* the amount shares the name's line, so the schedule underneath gets the full width */}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-3">
+            <p className="flex min-w-0 items-center gap-2 text-sm font-bold">
+              <span className="truncate">{item.description}</span>
+              {status}
+            </p>
+            <p className={cn('text-sm font-extrabold whitespace-nowrap', item.type === 'income' ? 'text-primary' : 'text-foreground')}>{amount}</p>
+          </div>
+          <p className="truncate text-xs text-muted-foreground">
+            {schedule}
             {item.active && ` · Next: ${format(nextOccurrence(item), 'd MMM')}`}
           </p>
-          <div className="-mr-2 flex shrink-0">
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true)
-                await onToggle()
-                setBusy(false)
-              }}
-              aria-label={item.active ? `Pause ${item.description}` : `Resume ${item.description}`}
-              title={item.active ? 'Pause' : 'Resume'}
-              className="text-muted-foreground hover:text-primary"
-            >
-              {item.active ? <Pause /> : <Play />}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setEditing(true)}
-              aria-label={`Edit ${item.description}`}
-              title="Edit"
-              className="text-muted-foreground hover:text-primary"
-            >
-              <Pencil />
-            </Button>
-            <Button
-              onClick={onRemove}
-              variant="ghost"
-              size="icon"
-              aria-label={`Delete ${item.description}`}
-              title="Delete"
-              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            >
-              <Trash2 />
-            </Button>
-          </div>
         </div>
+      </button>
+      {/* one-click pause, edit and delete where there's room; on phones they're in the
+          details the row opens, so the name and schedule get the full width */}
+      <div className="hidden sm:flex">
+        <Button
+          variant="ghost"
+          size="icon"
+          disabled={busy}
+          onClick={toggle}
+          aria-label={item.active ? `Pause ${item.description}` : `Resume ${item.description}`}
+          title={item.active ? 'Pause' : 'Resume'}
+          className="text-muted-foreground hover:text-primary"
+        >
+          {item.active ? <Pause /> : <Play />}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setEditing(true)}
+          aria-label={`Edit ${item.description}`}
+          title="Edit"
+          className="text-muted-foreground hover:text-primary"
+        >
+          <Pencil />
+        </Button>
+        <Button
+          onClick={onRemove}
+          variant="ghost"
+          size="icon"
+          aria-label={`Delete ${item.description}`}
+          title="Delete"
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+        >
+          <Trash2 />
+        </Button>
       </div>
     </li>
   )

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { format, parseISO } from 'date-fns'
-import { ArrowLeftRight, Archive, ArchiveRestore, Landmark, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Archive, ArchiveRestore, Landmark, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import AccountIcon from '../components/AccountIcon'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { cn } from '@/lib/utils'
 import { useAccounts } from '../hooks/useAccounts'
+import { usePhoneForm } from '../hooks/usePhoneForm'
 import { ACCOUNT_TYPES, accountTypeLabel, balanceDate, isDebt } from '../lib/accounts'
 import { formatRM } from '../lib/format'
 import type { Account, AccountInput, AccountType, SavingsGoal } from '../lib/types'
@@ -33,6 +34,15 @@ export default function Accounts() {
   const { goals } = useSavingsGoals()
   const { loaded, missingTable, error, active, balances, assets, owed, netWorth } = accounts
   const archived = accounts.accounts.filter((a) => a.archived)
+  // phones: your accounts first, each form folded away until asked for (computers show both)
+  const addForm = usePhoneForm('#add')
+  const moveForm = usePhoneForm('#move', 'input[data-money]')
+  const noAccounts = loaded && active.length === 0 // then the form is the next step, so it stays open
+  const close = (form: { hide: () => void }) => (
+    <Button variant="ghost" size="sm" className="lg:hidden" onClick={form.hide}>
+      <X /> Close
+    </Button>
+  )
 
   return (
     <div className="space-y-6">
@@ -44,13 +54,23 @@ export default function Accounts() {
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div className="order-2 space-y-6 lg:sticky lg:top-24 lg:order-1">
-            <SectionCard title="Add an account" icon={Plus}>
-              <AccountForm onSubmit={accounts.add} existing={accounts.accounts} />
-            </SectionCard>
-            {active.length >= 2 && (
-              <SectionCard title="Move money" description="Between two of your accounts. Not counted as spending or income." icon={ArrowLeftRight} tone="orange">
-                <TransferForm accounts={active} goals={goals} onTransfer={accounts.transfer} />
+            <div id="add" className={cn('scroll-mt-24', !addForm.open && !noAccounts && 'hidden lg:block')}>
+              <SectionCard title="Add an account" icon={Plus} actions={!noAccounts && close(addForm)}>
+                <AccountForm onSubmit={accounts.add} existing={accounts.accounts} />
               </SectionCard>
+            </div>
+            {active.length >= 2 && (
+              <div id="move" className={cn('scroll-mt-24', !moveForm.open && 'hidden lg:block')}>
+                <SectionCard
+                  title="Move money"
+                  description="Between two of your accounts. Not counted as spending or income."
+                  icon={ArrowLeftRight}
+                  tone="orange"
+                  actions={close(moveForm)}
+                >
+                  <TransferForm accounts={active} goals={goals} onTransfer={accounts.transfer} />
+                </SectionCard>
+              </div>
             )}
           </div>
 
@@ -109,6 +129,21 @@ export default function Accounts() {
                 </details>
               )}
             </Card>
+            {/* phones: open a form when you need it */}
+            {!noAccounts && (!addForm.open || (active.length >= 2 && !moveForm.open)) && (
+              <div className="flex flex-wrap gap-2 lg:hidden">
+                {!addForm.open && (
+                  <Button variant="outline" onClick={addForm.show}>
+                    <Plus /> Add an account
+                  </Button>
+                )}
+                {active.length >= 2 && !moveForm.open && (
+                  <Button variant="outline" onClick={moveForm.show}>
+                    <ArrowLeftRight /> Move money
+                  </Button>
+                )}
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">
               Balances count the transactions you tag with each account from the date you added its balance. Compare with your bank app now and then, and
               edit the balance if they drift apart.

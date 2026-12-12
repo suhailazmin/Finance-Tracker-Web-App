@@ -2,14 +2,17 @@ import { endOfMonth, getDate, getDaysInMonth, isAfter, isSameMonth } from 'date-
 import { addRM, toSen } from './money'
 import type { Transaction } from './types'
 
-export type BudgetStatus = 'good' | 'warning' | 'over'
+export type BudgetStatus = 'good' | 'warning' | 'heading' | 'over'
 
-// Under 75% used is on track, 75–100% is close to the limit, above 100% is over.
-// Compared in sen, so spending exactly the limit is never "over".
-export function budgetStatus(spent: number, limit: number): BudgetStatus {
+// Above 100% used is over. Otherwise, when the month-end forecast passes the limit it's heading
+// over (the same rule as the Dashboard's priorities, budgetOutlook in forecast.ts); 75–100% used is
+// close to the limit, and anything less is on track. projected is only known for the month in
+// progress. Compared in sen, so spending exactly the limit is never "over".
+export function budgetStatus(spent: number, limit: number, projected?: number): BudgetStatus {
   const limitSen = toSen(limit)
   const used = limitSen > 0 ? toSen(spent) / limitSen : 0
   if (used > 1) return 'over'
+  if (projected !== undefined && toSen(projected) > limitSen) return 'heading'
   if (used >= 0.75) return 'warning'
   return 'good'
 }
@@ -18,6 +21,7 @@ export function budgetStatus(spent: number, limit: number): BudgetStatus {
 export const statusStyle: Record<BudgetStatus, { color: string; icon: string; label: string }> = {
   good: { color: '#0ca30c', icon: '✓', label: 'On track' },
   warning: { color: '#fab219', icon: '!', label: 'Close to limit' },
+  heading: { color: '#fab219', icon: '!', label: 'Heading over' },
   over: { color: '#d03b3b', icon: '✕', label: 'Over budget' },
 }
 
