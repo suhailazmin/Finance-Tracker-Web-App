@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { addMonths, startOfMonth } from 'date-fns'
-import { LifeBuoy, Minus, Pencil, PiggyBank, Plus, Trash2, X } from 'lucide-react'
+import { ArrowUpDown, LifeBuoy, Minus, Pencil, PiggyBank, Plus, Trash2, X } from 'lucide-react'
 import { ErrorAlert, FormMessage } from '../components/Feedback'
 import GoalForm from '../components/GoalForm'
 import PageHeader from '../components/PageHeader'
@@ -151,6 +151,9 @@ type GoalCardProps = {
 
 function GoalCard({ goal, onUpdate, onContribute, onRemove }: GoalCardProps) {
   const [editing, setEditing] = useState(false)
+  // adding to or withdrawing from the goal: folded into one button until it's needed
+  const [moving, setMoving] = useState(false)
+  const [direction, setDirection] = useState<1 | -1>(1)
   const [amount, setAmount] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
@@ -179,8 +182,15 @@ function GoalCard({ goal, onUpdate, onContribute, onRemove }: GoalCardProps) {
       } else {
         toast.success(`${direction === 1 ? 'Added' : 'Withdrew'} ${formatRM(value)}`, { description: goal.name })
       }
-      setAmount('')
+      closeMove()
     }
+  }
+
+  function closeMove() {
+    setMoving(false)
+    setDirection(1)
+    setAmount('')
+    setMessage(null)
   }
 
   if (editing) {
@@ -223,28 +233,48 @@ function GoalCard({ goal, onUpdate, onContribute, onRemove }: GoalCardProps) {
       }
     >
       <GoalProgress goal={goal} />
-      <form onSubmit={(e) => move(e, 1)} className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="text-sm text-muted-foreground">RM</span>
-        <MoneyInput
-          value={amount}
-          onChange={setAmount}
-          aria-label={`Amount for ${goal.name}`}
-          className="w-28"
-        />
-        <Button type="submit" disabled={busy}>
-          <Plus />
-          Add savings
+      {moving ? (
+        <form onSubmit={(e) => move(e, direction)} className="mt-4 space-y-3 rounded-xl bg-muted/50 p-3">
+          <SegmentedControl
+            label={`Add to or withdraw from ${goal.name}`}
+            value={direction}
+            onChange={(d) => {
+              setDirection(d)
+              setMessage(null)
+            }}
+            options={[
+              { value: 1, label: 'Add' },
+              { value: -1, label: 'Withdraw' },
+            ]}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">RM</span>
+            <MoneyInput
+              value={amount}
+              onChange={setAmount}
+              aria-label={`Amount for ${goal.name}`}
+              className="w-28"
+              autoFocus
+            />
+            <Button type="submit" disabled={busy}>
+              {direction === 1 ? <Plus /> : <Minus />}
+              {direction === 1 ? 'Add savings' : 'Withdraw'}
+            </Button>
+            <Button type="button" variant="ghost" onClick={closeMove}>
+              Cancel
+            </Button>
+          </div>
+          {direction === -1 && !message && (
+            <p className="text-xs text-muted-foreground">You can withdraw up to {formatRM(goal.current_amount)}.</p>
+          )}
+          {message && <FormMessage ok={message.ok}>{message.text}</FormMessage>}
+        </form>
+      ) : (
+        <Button variant="outline" className="mt-4" onClick={() => setMoving(true)}>
+          <ArrowUpDown />
+          Add or withdraw
         </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={(e) => move(e, -1)}>
-          <Minus />
-          Withdraw
-        </Button>
-        {message && (
-          <FormMessage ok={message.ok} className="w-full">
-            {message.text}
-          </FormMessage>
-        )}
-      </form>
+      )}
     </SectionCard>
   )
 }
