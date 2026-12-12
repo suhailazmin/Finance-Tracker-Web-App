@@ -2,7 +2,7 @@
 import { test, expect } from './test'
 
 const card = (page: import('@playwright/test').Page, name: string) =>
-  page.locator('[data-slot=card]', { has: page.getByText(name, { exact: true }) })
+  page.locator('[data-slot=card]', { has: page.getByRole('heading', { level: 2, name, exact: true }) })
 
 test('add savings to reach a goal', async ({ page, db }) => {
   await page.goto('/goals')
