@@ -215,10 +215,11 @@ The app finds its database only through `VITE_SUPABASE_URL` and `VITE_SUPABASE_A
 
 ### Keeping the free Supabase projects awake
 
-Supabase pauses free projects after about a week without activity. The workflow in [`.github/workflows/keep-supabase-awake.yml`](.github/workflows/keep-supabase-awake.yml) runs a tiny read-only query on both projects every Monday and Thursday so that doesn't happen. It needs repository secrets, under **Settings → Secrets and variables → Actions**:
+Supabase pauses free projects after about a week without activity. The workflow in [`.github/workflows/keep-supabase-awake.yml`](.github/workflows/keep-supabase-awake.yml) uses both projects every day so that doesn't happen. People use the live app, so a tiny read-only query is enough there. Staging only gets this check, and Supabase didn't count an anonymous query as activity, so for staging the workflow signs in as a test user, reads that user's rows like the app does, and signs out again. It needs repository secrets, under **Settings → Secrets and variables → Actions**:
 
 - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`: the **live** project.
 - `STAGING_SUPABASE_URL` and `STAGING_SUPABASE_ANON_KEY`: the **staging** project. Without them the staging check is skipped with a warning, and staging may pause; if it does, restore it from the Supabase dashboard.
+- `STAGING_TEST_EMAIL` and `STAGING_TEST_PASSWORD`: a user that exists only in the **staging** project. Make it in the staging project's **Authentication → Users → Add user → Create new user**, with **Auto Confirm User** ticked, and a long random password. Without these the staging check only reads anonymously, with a warning.
 
 If a run fails, GitHub emails you, which usually means a project was paused. Restore it from the Supabase dashboard.
 

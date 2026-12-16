@@ -1,11 +1,13 @@
 # Supabase pauses free-plan projects after ~7 days without activity.
-# This runs a tiny read-only query twice a week so the projects stay awake.
-# It uses the public anon key, so row-level security returns no rows; the query still counts as activity.
+# This uses each project once a day so they stay awake.
+# Live: a tiny read-only query with the public anon key (people use the live app anyway).
+# Staging: signs in as a test user and reads that user's rows, like the app does. An anonymous
+# read alone wasn't enough: Supabase warned it would pause staging even though the query ran.
 name: Keep Supabase awake
 
 on:
   schedule:
-    - cron: '0 2 * * 1,4' # Mondays and Thursdays, 02:00 UTC (10:00 Malaysia time)
+    - cron: '0 2 * * *' # every day, 02:00 UTC (10:00 Malaysia time)
   workflow_dispatch: # allows a manual run from the Actions tab
 
 permissions: {}
@@ -19,7 +21,7 @@ jobs:
       matrix:
         project: [live, staging]
     steps:
-      - name: Query the ${{ matrix.project }} database
+      - name: Use the ${{ matrix.project }} database
         env:
           PROJECT: ${{ matrix.project }}
           # live: same names as in Vercel's Production variables
@@ -28,11 +30,14 @@ jobs:
           # staging: the separate project used by Vercel's Preview deployments
           STAGING_URL: ${{ secrets.STAGING_SUPABASE_URL }}
           STAGING_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+          # a user that exists only in the staging project, for this check
+          STAGING_EMAIL: ${{ secrets.STAGING_TEST_EMAIL }}
+          STAGING_PASSWORD: ${{ secrets.STAGING_TEST_PASSWORD }}
         run: |
           if [ "$PROJECT" = "live" ]; then
-            SUPABASE_URL=$LIVE_URL; SUPABASE_ANON_KEY=$LIVE_KEY
+            SUPABASE_URL=$LIVE_URL; SUPABASE_ANON_KEY=$LIVE_KEY; EMAIL=; PASSWORD=
           else
-            SUPABASE_URL=$STAGING_URL; SUPABASE_ANON_KEY=$STAGING_KEY
+            SUPABASE_URL=$STAGING_URL; SUPABASE_ANON_KEY=$STAGING_KEY; EMAIL=$STAGING_EMAIL; PASSWORD=$STAGING_PASSWORD
           fi
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
             if [ "$PROJECT" = "staging" ]; then
@@ -42,13 +47,51 @@ jobs:
             echo "::error::Add the VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY repository secrets."
             exit 1
           fi
-          status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 --retry 3 --retry-delay 10 \
-            --header "apikey: $SUPABASE_ANON_KEY" \
-            --header "Authorization: Bearer $SUPABASE_ANON_KEY" \
-            "$SUPABASE_URL/rest/v1/categories?select=id&limit=1")
-          echo "Supabase ($PROJECT) responded with HTTP $status"
-          # Fail loudly (GitHub emails you) if the project is already paused or unreachable
-          if [ "$status" != "200" ]; then
-            echo "::error::The $PROJECT Supabase project did not respond normally (HTTP $status). Check whether it is paused."
+
+          paused() {
+            echo "::error::The $PROJECT Supabase project did not respond normally (HTTP $1 from $2). Check whether it is paused."
             exit 1
+          }
+          # GET a table with the given token; prints the HTTP status
+          read_table() {
+            curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 --retry 3 --retry-delay 10 \
+              --header "apikey: $SUPABASE_ANON_KEY" \
+              --header "Authorization: Bearer $2" \
+              "$SUPABASE_URL/rest/v1/$1?select=id&limit=1" || true # a timeout prints 000
+          }
+
+          token=$SUPABASE_ANON_KEY
+          if [ -n "$EMAIL" ] && [ -n "$PASSWORD" ]; then
+            # sign in; the password goes in on stdin, so it never appears in a command line
+            status=$(jq -n --arg email "$EMAIL" --arg password "$PASSWORD" '{email: $email, password: $password}' |
+              curl --silent --output session.json --write-out '%{http_code}' --max-time 30 --retry 3 --retry-delay 10 \
+                --header "apikey: $SUPABASE_ANON_KEY" \
+                --header "Content-Type: application/json" \
+                --data @- \
+                "$SUPABASE_URL/auth/v1/token?grant_type=password" || true)
+            token=$(jq -r '.access_token // empty' session.json 2>/dev/null || true)
+            rm -f session.json
+            if [ "$status" = "400" ]; then
+              echo "::error::Couldn't sign in as the $PROJECT test user. Check STAGING_TEST_EMAIL and STAGING_TEST_PASSWORD, and that the user is confirmed."
+              exit 1
+            fi
+            [ "$status" = "200" ] && [ -n "$token" ] || paused "$status" "sign-in"
+            echo "::add-mask::$token"
+            echo "Signed in to $PROJECT as the test user"
+          elif [ "$PROJECT" = "staging" ]; then
+            echo "::warning::Add the STAGING_TEST_EMAIL and STAGING_TEST_PASSWORD secrets. Supabase may not count an anonymous read as activity, so staging may still pause."
+          fi
+
+          for table in categories transactions; do
+            status=$(read_table "$table" "$token")
+            echo "Supabase ($PROJECT) $table: HTTP $status"
+            [ "$status" = "200" ] || paused "$status" "$table"
+          done
+
+          # end the test user's session, so they don't pile up
+          if [ "$token" != "$SUPABASE_ANON_KEY" ]; then
+            curl --silent --output /dev/null --max-time 30 --request POST \
+              --header "apikey: $SUPABASE_ANON_KEY" \
+              --header "Authorization: Bearer $token" \
+              "$SUPABASE_URL/auth/v1/logout" || true
           fi
