@@ -15,6 +15,11 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: deps
+    ignore:
+      # @types/node should match the Node that runs the code (24 for reminders and locally,
+      # 22 in CI), so it moves up by hand with Node, not whenever a newer Node comes out
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
