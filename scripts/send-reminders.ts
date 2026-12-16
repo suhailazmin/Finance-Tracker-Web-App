@@ -6,7 +6,7 @@
 // (and optionally VAPID_SUBJECT). Without them it explains what's missing and stops without failing.
 
 import { createClient } from '@supabase/supabase-js'
-import webpush from 'web-push'
+import * as webpush from 'web-push' // version 4 has named exports only, no default
 import { remindersFor, spentPerCategory, type ReminderBill, type ReminderBudget, type ReminderSpend } from '../src/lib/reminders.ts'
 import { fetchAll } from '../src/lib/fetchAll.ts'
 import { kindsOf } from '../src/lib/flow.ts'

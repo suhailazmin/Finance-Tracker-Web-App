@@ -31,6 +31,10 @@ jobs:
         run: npm run lint
       - name: Type-check and build
         run: npm run build
+      # CI never sends reminders, so at least load the script: without its secrets it says
+      # "not set up" and stops, but a package that no longer loads (as web-push 4 did) fails here
+      - name: Reminder script loads
+        run: node scripts/send-reminders.ts
 
   e2e:
     name: browser tests
