@@ -177,7 +177,12 @@ export default function Transactions() {
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
         <Stat label="Income" value={formatRM(income)} icon={ArrowDownLeft} color={chartColors.income} />
         <Stat label="Expenses" value={formatRM(expenses)} icon={ArrowUpRight} color={chartColors.expenses} />
-        <Stat label={surplusLabel(surplus, { monthly: !searching })} value={formatRM(Math.abs(surplus))} icon={Wallet} />
+        <Stat
+          label={surplusLabel(surplus, { monthly: !searching })}
+          shortLabel={surplusLabel(surplus, { monthly: false })}
+          value={formatRM(Math.abs(surplus))}
+          icon={Wallet}
+        />
       </div>
       {searching && (
         <p className="-mt-3 text-xs text-muted-foreground">
@@ -280,7 +285,7 @@ export default function Transactions() {
                 onChange={(e) => setFilter({ type: e.target.value })}
                 aria-label="Filter by type"
               >
-                <NativeSelectOption value="">Income and expenses</NativeSelectOption>
+                <NativeSelectOption value="">All types</NativeSelectOption>
                 <NativeSelectOption value="expense">Expenses only</NativeSelectOption>
                 <NativeSelectOption value="income">Income only</NativeSelectOption>
               </NativeSelect>
@@ -379,7 +384,10 @@ export default function Transactions() {
 }
 
 // Compact tile so three fit side by side on a phone; the icon carries the colour, the value stays in text ink
-function Stat({ label, value, icon: Icon, color }: { label: string; value: string; icon: LucideIcon; color?: string }) {
+type StatProps = { label: string; shortLabel?: string; value: string; icon: LucideIcon; color?: string }
+
+// shortLabel replaces label on phones, where three tiles share one row
+function Stat({ label, shortLabel, value, icon: Icon, color }: StatProps) {
   return (
     <Card size="sm" className="justify-between gap-2 px-3 sm:px-4">
       <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground sm:text-sm">
@@ -389,7 +397,14 @@ function Stat({ label, value, icon: Icon, color }: { label: string; value: strin
         >
           <Icon className="size-3.5 sm:size-4" aria-hidden="true" />
         </span>
-        {label}
+        {shortLabel ? (
+          <>
+            <span className="sm:hidden">{shortLabel}</span>
+            <span className="hidden sm:inline">{label}</span>
+          </>
+        ) : (
+          label
+        )}
       </p>
       <p className="text-sm font-extrabold tracking-tight sm:text-xl">{value}</p>
     </Card>
