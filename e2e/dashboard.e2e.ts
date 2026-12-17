@@ -1,6 +1,6 @@
 // The Dashboard shows the right numbers for the sample month, greets you once, and keeps the
 // forecast's workings folded away.
-import { test, expect } from './test'
+import { test, expect, isPhone } from './test'
 import { DECEMBER_EXPENSES, DECEMBER_INCOME } from './sampleData'
 import type { Row } from './fakeDb'
 
@@ -53,4 +53,38 @@ test('the forecast shows the estimate, with its workings one tap away', async ({
   await expect(card.getByText('Everyday spending so far')).toBeHidden()
   await card.getByText('How this is worked out').click()
   await expect(card.getByText('Everyday spending so far')).toBeVisible()
+})
+
+test('the forecast keeps its own height, with your accounts below it on desktop', async ({ page, db }, testInfo) => {
+  // a bill set to ask first, so "Due to confirm" shows too
+  db.tables.recurring_transactions.push({
+    id: 'rec-gym', description: 'Gym', amount: 99, type: 'expense', category_id: 'c-others',
+    day_of_month: 5, start_month: '2026-11-01', last_month: '2026-11-01', auto_add: false, active: true,
+  })
+  await page.goto('/')
+  const card = (name: RegExp) => page.locator('[data-slot=card]', { has: page.getByRole('heading', { level: 2, name }) })
+  await expect(card(/Your accounts/)).toBeVisible()
+  await expect(page.locator('#due')).toBeVisible()
+  const [priorities, forecast, accounts, due] = await Promise.all(
+    [card(/Your priorities/), card(/Month-end forecast/), card(/Your accounts/), page.locator('#due')].map(async (l) => (await l.boundingBox())!),
+  )
+  const bottom = (b: { y: number; height: number }) => b.y + b.height
+
+  if (isPhone(testInfo)) {
+    // one column, in reading order
+    expect(forecast.y).toBeGreaterThan(bottom(priorities))
+    expect(due.y).toBeGreaterThan(bottom(forecast))
+    expect(accounts.y).toBeGreaterThan(bottom(due))
+    return
+  }
+  // the forecast is shorter than the priorities beside it, not stretched to match
+  expect(forecast.y).toBe(priorities.y)
+  expect(forecast.height).toBeLessThan(priorities.height)
+  // your accounts fill the space under it, one gap below, in the same column
+  expect(accounts.x).toBe(forecast.x)
+  expect(accounts.y - bottom(forecast)).toBeLessThanOrEqual(24)
+  expect(accounts.y).toBeLessThan(bottom(priorities))
+  // bills to confirm follow, full width, below both columns
+  expect(due.x).toBe(priorities.x)
+  expect(due.y).toBeGreaterThan(Math.max(bottom(priorities), bottom(accounts)))
 })
