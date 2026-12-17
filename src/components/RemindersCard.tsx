@@ -60,7 +60,7 @@ export default function RemindersCard() {
   return (
     <SectionCard
       title="Reminders"
-      description="A notification on this device around 9 am when a bill is due tomorrow, or a budget is nearly used up."
+      description="A notification on this device in the morning when a bill is due tomorrow, or a budget is nearly used up."
       icon={BellRing}
     >
       {support === 'not-configured' ? (
