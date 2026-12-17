@@ -1,5 +1,9 @@
 # Sends bill and budget reminders to everyone who turned them on (Account → Reminders).
-# Runs every morning at 9:00 Malaysia time. Until its secrets are added it just says what's missing.
+# Runs at 08:37 and again at 13:37 Malaysia time. GitHub often starts scheduled runs hours late,
+# busiest on the hour, and a run that slips past midnight would skip that day's bills ("due tomorrow"
+# counts from when it runs). Two runs a few minutes off the hour make that unlikely; each reminder
+# is recorded in sent_reminders, so the second run only sends what the first missed.
+# Until its secrets are added it just says what's missing.
 #
 # Secrets (Settings → Secrets and variables → Actions):
 #   VITE_SUPABASE_URL           already there for keep-supabase-awake
@@ -10,11 +14,16 @@ name: Send reminders
 
 on:
   schedule:
-    - cron: '0 1 * * *' # 01:00 UTC = 09:00 Malaysia time
+    - cron: '37 0,5 * * *' # 00:37 and 05:37 UTC = 08:37 and 13:37 Malaysia time
   workflow_dispatch: # run it by hand from the Actions tab
 
 permissions:
   contents: read
+
+# one run at a time, so a late morning run and the afternoon run can't both send the same reminder
+concurrency:
+  group: send-reminders
+  cancel-in-progress: false
 
 jobs:
   send:

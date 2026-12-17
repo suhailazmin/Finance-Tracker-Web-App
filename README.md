@@ -72,7 +72,7 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 - **Made for thumbs**: on phones every button and field is at least 40px tall, and form fields use 16px text so iPhones don't zoom in when you tap them. Transactions, Accounts, Savings goals and Auto-categorize show what you have first; their forms open when you tap the button (and Back closes them)
 - **Pull to refresh**, and pages that load quickly, because each page downloads only when it's opened
 
-- **Bill and budget reminders**: turn them on under Account and get a phone notification around 9 am when a bill is due tomorrow, or a budget is 90% used up (and again if it goes over). Budgets are counted as on the Budgets page, so transfers and goal savings never set one off. Needs a one-time setup, see [Bill reminders](#bill-reminders)
+- **Bill and budget reminders**: turn them on under Account and get a phone notification in the morning when a bill is due tomorrow, or a budget is 90% used up (and again if it goes over). Budgets are counted as on the Budgets page, so transfers and goal savings never set one off. Needs a one-time setup, see [Bill reminders](#bill-reminders)
 
 ### Comfort and privacy
 - **Dark mode**: Light, Dark or System (follows your phone)
@@ -225,7 +225,7 @@ If a run fails, GitHub emails you, which usually means a project was paused. Res
 
 ### Bill reminders
 
-Reminders are phone notifications sent once a day by a GitHub Actions job ([`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) runs [`scripts/send-reminders.ts`](scripts/send-reminders.ts) at 9:00 Malaysia time). To switch them on:
+Reminders are phone notifications sent by a GitHub Actions job ([`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) runs [`scripts/send-reminders.ts`](scripts/send-reminders.ts) at 08:37 and 13:37 Malaysia time; GitHub can start scheduled runs late, so the second run catches anything the first missed, and nothing is sent twice). To switch them on:
 
 1. If your database was made before reminders existed, run [`supabase/migrations/20261204_reminders.sql`](supabase/migrations/20261204_reminders.sql) in its SQL Editor. A database made from today's `schema.sql` already has them.
 2. Make a key pair: `npx web-push generate-vapid-keys`.

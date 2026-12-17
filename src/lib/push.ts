@@ -94,7 +94,7 @@ export async function savedPrefs(): Promise<ReminderPrefs | null> {
 export async function testNotification() {
   const reg = await registration()
   await reg.showNotification('Reminders are on', {
-    body: 'This is what a Monetra reminder looks like. You’ll get them around 9 am.',
+    body: 'This is what a Monetra reminder looks like. You’ll get them in the morning.',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     tag: 'monetra-test',
