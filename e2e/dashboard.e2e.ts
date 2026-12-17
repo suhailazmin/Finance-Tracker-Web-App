@@ -88,3 +88,23 @@ test('the forecast keeps its own height, with your accounts below it on desktop'
   expect(due.x).toBe(priorities.x)
   expect(due.y).toBeGreaterThan(Math.max(bottom(priorities), bottom(accounts)))
 })
+
+test('a change that rounds to 0.0% shows only its sentence, no chip', async ({ page, db }) => {
+  const tile = (label: string) => page.locator('main [data-slot=card]', { has: page.getByText(label, { exact: true }) })
+
+  // income matches the same days of November exactly
+  await page.goto('/')
+  await expect(tile('Income')).toContainText(/Same as 1–11 Nov/)
+  await expect(tile('Income')).not.toContainText('%')
+  // a real change keeps its chip
+  await expect(tile('Expenses')).toContainText(/\d+\.\d%/)
+
+  // RM 1 more on RM 5,200 is about 0.02%: the arrow and sentence stay, the chip doesn't
+  db.tables.transactions.push({
+    id: 'd-tiny', date: '2026-12-05', description: 'Interest', amount: 1, type: 'income', category_id: 'c-other-income', source: 'manual',
+    import_hash: null, account_id: 'a-maybank', to_account_id: null, goal_id: null, created_at: '2026-12-05T09:00:00Z',
+  })
+  await page.reload()
+  await expect(tile('Income')).toContainText('RM 1.00 more than 1–11 Nov')
+  await expect(tile('Income')).not.toContainText('%')
+})

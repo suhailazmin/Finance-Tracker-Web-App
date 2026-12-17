@@ -34,6 +34,9 @@ type Props = {
 }
 
 export default function StatTile({ label, value, icon: Icon, keyColor, delta, detail, to, className, info }: Props) {
+  // a chip reading 0.0% says no more than the sentence beside it ("Same as 1–11 Nov"), so leave it out
+  const rounded = delta?.pct != null ? Math.abs(delta.pct).toFixed(1) : null
+  const pct = rounded === '0.0' ? null : rounded
   const Arrow = delta?.direction === 'up' ? ArrowUp : delta?.direction === 'down' ? ArrowDown : Minus
   const tone =
     !delta || delta.direction === 'flat' || delta.good === undefined
@@ -61,16 +64,16 @@ export default function StatTile({ label, value, icon: Icon, keyColor, delta, de
         <p className="text-lg font-extrabold tracking-tight whitespace-nowrap sm:text-2xl">{value}</p>
         {delta && (
           <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-            {delta.pct != null ? (
+            {pct ? (
               <>
                 <span className={cn('inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-bold', tone)}>
                   <Arrow className="size-3" aria-hidden="true" />
-                  {Math.abs(delta.pct).toFixed(1)}%
+                  {pct}%
                 </span>
                 {delta.text}
               </>
             ) : (
-              // no percentage: keep the arrow glued to the start of the text
+              // no percentage (or one that rounds to 0.0%): keep the arrow glued to the start of the text
               <span>
                 {delta.direction !== 'flat' && <Arrow className="mr-0.5 inline size-3 align-[-2px]" aria-hidden="true" />}
                 {delta.text}
