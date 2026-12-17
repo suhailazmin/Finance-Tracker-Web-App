@@ -62,3 +62,32 @@ test('edit and delete a transaction', async ({ page, db }, testInfo) => {
   await expect(page.locator('main li', { hasText: 'Unifi fibre' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
 })
+
+test('the totals and filters fit their boxes on a phone', async ({ page }, testInfo) => {
+  await page.goto('/transactions')
+  const main = page.getByRole('main')
+  const surplus = main.getByText(isPhone(testInfo) ? 'Surplus' : 'Monthly surplus', { exact: true })
+  await expect(surplus).toBeVisible()
+
+  // each tile's label sits on one line, as tall as its icon
+  for (const label of ['Income', 'Expenses']) {
+    const box = await main.getByText(label, { exact: true }).first().boundingBox()
+    expect(box!.height).toBeLessThanOrEqual(32)
+  }
+  expect((await surplus.boundingBox())!.height).toBeLessThanOrEqual(20)
+
+  // the type filter's default option is short enough to read in full
+  const type = main.getByLabel('Filter by type')
+  await expect(type.locator('option:checked')).toHaveText('All types')
+  const fits = await type.evaluate((el: HTMLSelectElement) => {
+    const probe = document.createElement('span')
+    probe.style.font = getComputedStyle(el).font
+    probe.textContent = el.selectedOptions[0].text
+    document.body.append(probe)
+    const width = probe.getBoundingClientRect().width
+    probe.remove()
+    const style = getComputedStyle(el)
+    return width <= el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  })
+  expect(fits).toBe(true)
+})
