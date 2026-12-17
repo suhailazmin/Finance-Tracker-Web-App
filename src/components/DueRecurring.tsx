@@ -18,7 +18,7 @@ import MoneyInput from './MoneyInput'
 const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/
 
 // Dashboard card for "ask me first" recurring items that have come due
-export default function DueRecurring({ categories }: { categories: Category[] }) {
+export default function DueRecurring({ categories, className }: { categories: Category[]; className?: string }) {
   const { items, missingTable, post, skip } = useRecurring()
   if (missingTable) return null
 
@@ -32,6 +32,7 @@ export default function DueRecurring({ categories }: { categories: Category[] })
       description="Recurring items set to ask first"
       icon={BellRing}
       tone="orange"
+      className={className}
       actions={
         <Button asChild variant="ghost" size="sm" className="font-bold text-primary hover:text-primary">
           <Link to="/recurring">Manage</Link>

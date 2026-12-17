@@ -96,6 +96,8 @@ export default function Dashboard() {
   const previousRate = previous && previous.income > 0 ? Math.round(((previous.income - previous.expenses) / previous.income) * 100) : null
   const goalsSaved = sumRM(goals.map((g) => g.current_amount))
   const empty = !loading && transactions.length === 0
+  // the priorities and forecast only make sense for the month in progress, with something recorded
+  const thisMonth = showForecast && !empty
 
   return (
     <div className="space-y-6">
@@ -165,11 +167,13 @@ export default function Dashboard() {
       {/* new accounts: what to set up first; it disappears once everything's done */}
       <GettingStarted />
 
-      {/* this month: what to do next, then where the month is heading (once there's something to go on) */}
-      {showForecast && !empty && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      {/* this month: what to do next, then where the month is heading (once there's something to go on).
+          On desktop the priorities fill the left; the forecast and your accounts stack on the right at
+          their own heights. Bills to confirm follow, full width. Phones keep this order top to bottom. */}
+      <div className={cn('grid grid-cols-1 gap-6 empty:hidden', thisMonth && 'lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start')}>
+        {thisMonth && (
           <PrioritiesCard
-            className="lg:col-span-5"
+            className="lg:col-span-5 lg:row-span-2"
             priorities={buildPriorities({
               today,
               income,
@@ -181,6 +185,8 @@ export default function Dashboard() {
               due: dueToConfirm(recurring, today).map(({ item, due }) => ({ description: item.description, date: due.date })),
             })}
           />
+        )}
+        {thisMonth && (
           <ForecastCard
             forecast={forecastMonth(counted, countedRecurring, today)}
             month={month}
@@ -189,12 +195,10 @@ export default function Dashboard() {
             previousName={fullPreviousName}
             className="lg:col-span-7"
           />
-        </div>
-      )}
-
-      <DueRecurring categories={categories} />
-
-      <AccountsSummary />
+        )}
+        <DueRecurring categories={categories} className={thisMonth ? 'lg:col-span-12 lg:row-start-3' : undefined} />
+        <AccountsSummary className={thisMonth ? 'lg:col-span-7 lg:col-start-6 lg:row-start-2' : undefined} />
+      </div>
 
       {empty ? (
         <Card>
