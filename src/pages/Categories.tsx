@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Shapes, Trash2 } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Shapes, Trash2, X } from 'lucide-react'
 import CategoryIcon from '../components/CategoryIcon'
 import ColorPicker from '../components/ColorPicker'
 import { CATEGORY_COLORS } from '../lib/categoryColors'
@@ -21,10 +21,15 @@ import { toast } from 'sonner'
 import SuggestedCategories from '../components/SuggestedCategories'
 import { useCategoryRules } from '../hooks/useCategoryRules'
 import { categoryHint } from '../lib/defaultCategories'
+import { usePhoneForm } from '../hooks/usePhoneForm'
+import { cn } from '@/lib/utils'
 
 export default function Categories() {
   const { categories, loaded, error, add, update, remove } = useCategories()
   const { rules } = useCategoryRules()
+  // phones: your categories first, the form folded away until asked for (computers show both)
+  const addForm = usePhoneForm('#add')
+  const noCategories = loaded && categories.length === 0 // then the form is the next step, so it stays open
 
   return (
     <div className="space-y-6">
@@ -36,11 +41,23 @@ export default function Categories() {
       {loaded && !error && <SuggestedCategories categories={categories} rules={rules} />}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <SectionCard title="New category" icon={Plus} className="lg:sticky lg:top-24">
-          <AddCategoryForm categories={categories} onAdd={add} />
-        </SectionCard>
+        <div id="add" className={cn('order-2 scroll-mt-24 lg:sticky lg:top-24 lg:order-1', !addForm.open && !noCategories && 'hidden lg:block')}>
+          <SectionCard
+            title="New category"
+            icon={Plus}
+            actions={
+              !noCategories && (
+                <Button variant="ghost" size="sm" className="lg:hidden" onClick={addForm.hide}>
+                  <X /> Close
+                </Button>
+              )
+            }
+          >
+            <AddCategoryForm categories={categories} onAdd={add} />
+          </SectionCard>
+        </div>
 
-        <div className="grid gap-6">
+        <div className="order-1 grid gap-6 lg:order-2">
           {(['expense', 'income'] as const).map((type) => {
             const list = categories.filter((c) => c.type === type)
             return (
@@ -54,7 +71,8 @@ export default function Categories() {
               >
                 {loaded && list.length === 0 ? (
                   <EmptyState title={`No ${type} categories yet`} className="py-4">
-                    Add one with the form.
+                    <span className="lg:hidden">Add one below.</span>
+                    <span className="hidden lg:inline">Add one with the form.</span>
                   </EmptyState>
                 ) : (
                   <ul className="divide-y divide-border/70">
@@ -71,6 +89,14 @@ export default function Categories() {
               </SectionCard>
             )
           })}
+          {/* phones: open the form when you need it */}
+          {!noCategories && !addForm.open && (
+            <div className="lg:hidden">
+              <Button variant="outline" onClick={addForm.show}>
+                <Plus /> Add a category
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>

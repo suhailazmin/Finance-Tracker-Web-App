@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import { ChevronRight, Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
 import CategoryIcon from './CategoryIcon'
 import { FormMessage } from './Feedback'
 import SectionCard from './SectionCard'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { normalizeKeyword } from '../lib/categorize'
 import { keywordsOf, missingDefaults, type DefaultCategory } from '../lib/defaultCategories'
@@ -25,7 +26,9 @@ function readHidden(): string[] {
 
 // Monetra's recommended categories this account doesn't have yet, to add in one go (with their
 // auto-categorize keywords). Nothing is added without a tap; "Not now" hides these suggestions.
+// Folded into a one-line banner until you open it, so your own categories come first.
 export default function SuggestedCategories({ categories, rules }: { categories: Category[]; rules: CategoryRule[] }) {
+  const [open, setOpen] = useState(false)
   const [hidden, setHidden] = useState(readHidden)
   const missing = missingDefaults(categories).filter((d) => !hidden.includes(d.name))
   const [unticked, setUnticked] = useState<Set<string>>(new Set())
@@ -91,6 +94,31 @@ export default function SuggestedCategories({ categories, rules }: { categories:
   }
 
   const group = (type: DefaultCategory['type']) => missing.filter((d) => d.type === type)
+  const count = `${missing.length} suggested categor${missing.length === 1 ? 'y' : 'ies'}`
+
+  if (!open) {
+    return (
+      <Card className="py-0">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-expanded={false}
+          className="flex items-center gap-3 rounded-2xl px-4 py-3 text-left outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-orange/20 text-brand-orange-ink">
+            <Sparkles className="size-[18px]" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold">{count}</span>
+            <span className="block truncate text-xs text-muted-foreground">Ready-made, with keywords so transactions sort themselves</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-0.5 text-sm font-semibold text-primary">
+            Review <ChevronRight className="size-4" aria-hidden="true" />
+          </span>
+        </button>
+      </Card>
+    )
+  }
 
   return (
     <SectionCard
@@ -98,6 +126,11 @@ export default function SuggestedCategories({ categories, rules }: { categories:
       description="Monetra’s recommended list. Tick the ones you want; each comes with keywords so transactions sort themselves."
       icon={Sparkles}
       tone="orange"
+      actions={
+        <Button variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={busy}>
+          <X /> Close
+        </Button>
+      }
     >
       <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
         {(['expense', 'income'] as const).map((type) =>

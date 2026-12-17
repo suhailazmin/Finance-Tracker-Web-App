@@ -1,4 +1,4 @@
-// On a phone, Accounts, Savings goals and Auto-categorize show what you have first and fold their
+// On a phone, Accounts, Savings goals, Auto-categorize and Categories show what you have first and fold their
 // forms away until you ask for one, like Transactions. On a computer the forms are always there.
 import { test, expect, isPhone } from './test'
 
@@ -7,6 +7,7 @@ const forms = [
   { page: '/accounts', button: 'Move money', form: '#move', heading: 'Move money' },
   { page: '/goals', button: 'New goal', form: '#add', heading: 'New goal' },
   { page: '/rules', button: 'Add a rule', form: '#add', heading: 'Add a rule' },
+  { page: '/categories', button: 'Add a category', form: '#add', heading: 'New category' },
 ]
 
 for (const f of forms) {
@@ -67,4 +68,32 @@ test('with no goals yet, the new-goal form is open on a phone', async ({ page })
   await page.goto('/goals')
   await expect(page.locator('#add').getByText('New goal', { exact: true })).toBeVisible()
   await expect(page.locator('#add').getByRole('button', { name: 'Close' })).toBeHidden()
+})
+
+test('Categories: suggestions fold into one line, and phones show your categories first', async ({ page, db }, testInfo) => {
+  await page.goto('/categories')
+  const banner = page.getByRole('button', { name: /suggested categories/ })
+  await expect(banner).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Suggested categories' })).toHaveCount(0) // the list waits for a tap
+  if (isPhone(testInfo)) {
+    const top = async (name: string) => (await page.getByRole('heading', { name, exact: true }).boundingBox())?.y ?? NaN
+    expect(await top('Expense categories')).toBeLessThan(await top('Income categories'))
+    expect((await banner.boundingBox())?.y ?? NaN).toBeLessThan(await top('Expense categories'))
+  }
+
+  // open the list, add two of the suggestions
+  const before = db.tables.categories.length
+  await banner.click()
+  const card = page.locator('[data-slot=card]', { has: page.getByRole('heading', { name: 'Suggested categories' }) })
+  await expect(card).toBeVisible()
+  const boxes = card.getByRole('checkbox')
+  const total = await boxes.count()
+  for (let i = 2; i < total; i++) await boxes.nth(i).click()
+  await card.getByRole('button', { name: 'Add 2 categories' }).click()
+  await expect(page.getByText('Added 2 categories')).toBeVisible()
+  expect(db.tables.categories).toHaveLength(before + 2)
+
+  // Close folds it back into the banner, now counting what's left
+  await card.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('button', { name: `${total - 2} suggested categories` })).toBeVisible()
 })
