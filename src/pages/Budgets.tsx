@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { addMonths, format, startOfMonth } from 'date-fns'
-import { Copy, Target } from 'lucide-react'
+import { CircleDashed, Copy, Target } from 'lucide-react'
 import BudgetMeter from '../components/BudgetMeter'
 import CategoryIcon from '../components/CategoryIcon'
 import { ErrorAlert, FormMessage } from '../components/Feedback'
@@ -44,10 +44,11 @@ export default function Budgets() {
   const spentIn = spentByCategory(transactions)
   const budgetByCategory = new Map(budgets.map((b) => [b.category_id, b]))
   const expenseCategories = categories.filter((c) => c.type === 'expense' && c.kind !== 'transfer')
-  // budgeted categories first, so the limits are easy to scan
-  const sorted = [...expenseCategories].sort(
-    (a, b) => Number(budgetByCategory.has(b.id)) - Number(budgetByCategory.has(a.id))
-  )
+  const budgeted = expenseCategories.filter((c) => budgetByCategory.has(c.id))
+  // the rest go in one compact list, biggest spending first; nothing spent sorts last
+  const unbudgeted = expenseCategories
+    .filter((c) => !budgetByCategory.has(c.id))
+    .sort((a, b) => (spentIn.get(b.id) ?? 0) - (spentIn.get(a.id) ?? 0))
 
   const totalLimit = sumRM(budgets.map((b) => b.limit_amount))
   const totalSpent = sumRM(budgets.map((b) => spentIn.get(b.category_id) ?? 0))
@@ -104,45 +105,145 @@ export default function Budgets() {
         </SectionCard>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {sorted.map((c) => (
-          <BudgetRow
-            key={c.id}
-            category={c}
-            budget={budgetByCategory.get(c.id)}
-            spent={spentIn.get(c.id) ?? 0}
-            pace={pace}
-            projected={projectedFor(c.id)}
-            onSave={(limit) => set(c.id, limit)}
-            onRemove={(b) => remove(b.id, `${c.name} · ${formatRM(b.limit_amount)} a month`)}
-          />
-        ))}
-      </div>
+      {budgeted.length > 0 && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {budgeted.map((c) => {
+            const budget = budgetByCategory.get(c.id)!
+            return (
+              <BudgetCard
+                key={c.id}
+                category={c}
+                budget={budget}
+                spent={spentIn.get(c.id) ?? 0}
+                pace={pace}
+                projected={projectedFor(c.id)}
+                onSave={(limit) => set(c.id, limit)}
+                onRemove={() => remove(budget.id, `${c.name} · ${formatRM(budget.limit_amount)} a month`)}
+              />
+            )
+          })}
+        </div>
+      )}
+
+      {!loading && unbudgeted.length > 0 && (
+        <SectionCard
+          title="No budget yet"
+          description="Spending in these categories isn’t limited."
+          tone="orange"
+          icon={CircleDashed}
+        >
+          <ul className="-my-2 divide-y divide-border/70">
+            {unbudgeted.map((c) => (
+              <UnbudgetedRow key={c.id} category={c} spent={spentIn.get(c.id) ?? 0} onSave={(limit) => set(c.id, limit)} />
+            ))}
+          </ul>
+        </SectionCard>
+      )}
     </div>
   )
 }
 
-type RowProps = {
+type SaveLimit = (limit: number) => Promise<string | undefined>
+
+type CardProps = {
   category: Category
-  budget?: Budget
+  budget: Budget
   spent: number
   pace: number
   projected?: number // month-end forecast, current month only
-  onSave: (limit: number) => Promise<string | undefined>
-  onRemove: (budget: Budget) => Promise<string | undefined>
+  onSave: SaveLimit
+  onRemove: () => void
 }
 
-function BudgetRow({ category, budget, spent, pace, projected, onSave, onRemove }: RowProps) {
+function BudgetCard({ category, budget, spent, pace, projected, onSave, onRemove }: CardProps) {
   const [editing, setEditing] = useState(false)
-  const [value, setValue] = useState('')
+
+  return (
+    <Card className="gap-0 p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span className="flex items-center gap-2.5 text-sm font-bold">
+          <CategoryIcon category={category} className="size-9" />
+          {category.name}
+        </span>
+        <span className="text-sm text-muted-foreground tabular-nums">
+          <span className="font-medium text-foreground">{formatRM(spent)}</span> of {formatRM(budget.limit_amount)}
+        </span>
+      </div>
+
+      {editing ? (
+        <LimitForm category={category} initial={budget.limit_amount} onSave={onSave} onDone={() => setEditing(false)} />
+      ) : (
+        <>
+          <div className="mt-3">
+            <BudgetMeter spent={spent} limit={budget.limit_amount} pace={pace} projected={projected} />
+            {projected !== undefined && projected > 0 && spent <= budget.limit_amount && (
+              <p className={`mt-1.5 text-xs ${projected > budget.limit_amount ? 'font-semibold text-brand-orange-ink' : 'text-muted-foreground'}`}>
+                About {formatRM(Math.round(projected))} by month end at this pace
+                {projected > budget.limit_amount && `, ${formatRM(Math.max(1, Math.round(projected - budget.limit_amount)))} over the limit`}
+              </p>
+            )}
+          </div>
+          <div className="mt-2 -ml-2.5 flex gap-1">
+            <Button variant="ghost" size="sm" onClick={() => setEditing(true)} className="text-primary hover:text-primary">
+              Change limit
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onRemove}
+              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            >
+              Remove
+            </Button>
+          </div>
+        </>
+      )}
+    </Card>
+  )
+}
+
+// One line in the "No budget yet" list; Set budget opens the limit form in place
+function UnbudgetedRow({ category, spent, onSave }: { category: Category; spent: number; onSave: SaveLimit }) {
+  const [editing, setEditing] = useState(false)
+
+  return (
+    <li className="py-2">
+      <div className="flex items-center gap-3">
+        <CategoryIcon category={category} className="size-8" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{category.name}</p>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {spent > 0 ? `${formatRM(spent)} spent` : 'Nothing spent'}
+          </p>
+        </div>
+        {!editing && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setEditing(true)}
+            className="-mr-2.5 text-primary hover:text-primary"
+            aria-label={`Set budget for ${category.name}`}
+          >
+            Set budget
+          </Button>
+        )}
+      </div>
+      {editing && <LimitForm category={category} onSave={onSave} onDone={() => setEditing(false)} />}
+    </li>
+  )
+}
+
+type LimitFormProps = {
+  category: Category
+  initial?: number
+  onSave: SaveLimit
+  onDone: () => void
+}
+
+function LimitForm({ category, initial, onSave, onDone }: LimitFormProps) {
+  const [value, setValue] = useState(() => (initial ? initial.toFixed(2) : ''))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-
-  function startEditing() {
-    setValue(budget ? budget.limit_amount.toFixed(2) : '')
-    setError('')
-    setEditing(true)
-  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -155,75 +256,27 @@ function BudgetRow({ category, budget, spent, pace, projected, onSave, onRemove 
     const message = await onSave(Number(clean))
     setBusy(false)
     if (message) return setError(message)
-    setEditing(false)
+    onDone()
     toast.success(`${category.name} budget saved`, { description: `${formatRM(Number(clean))} a month` })
   }
 
   return (
-    <Card className="gap-0 p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="flex items-center gap-2.5 text-sm font-bold">
-          <CategoryIcon category={category} className="size-9" />
-          {category.name}
-        </span>
-        <span className="text-sm text-muted-foreground tabular-nums">
-          {budget ? (
-            <>
-              <span className="font-medium text-foreground">{formatRM(spent)}</span> of {formatRM(budget.limit_amount)}
-            </>
-          ) : (
-            <>{formatRM(spent)} spent · no limit</>
-          )}
-        </span>
-      </div>
-
-      {budget && !editing && (
-        <div className="mt-3">
-          <BudgetMeter spent={spent} limit={budget.limit_amount} pace={pace} projected={projected} />
-          {projected !== undefined && projected > 0 && spent <= budget.limit_amount && (
-            <p className={`mt-1.5 text-xs ${projected > budget.limit_amount ? 'font-semibold text-brand-orange-ink' : 'text-muted-foreground'}`}>
-              About {formatRM(Math.round(projected))} by month end at this pace
-              {projected > budget.limit_amount && `, ${formatRM(Math.max(1, Math.round(projected - budget.limit_amount)))} over the limit`}
-            </p>
-          )}
-        </div>
-      )}
-
-      {editing ? (
-        <form onSubmit={handleSubmit} className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">RM</span>
-          <MoneyInput
-            autoFocus
-            value={value}
-            onChange={setValue}
-            aria-label={`Monthly limit for ${category.name}`}
-            className="w-32"
-          />
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Saving…' : 'Save'}
-          </Button>
-          <Button type="button" variant="outline" onClick={() => setEditing(false)}>
-            Cancel
-          </Button>
-          {error && <FormMessage className="w-full">{error}</FormMessage>}
-        </form>
-      ) : (
-        <div className="mt-2 -ml-2.5 flex gap-1">
-          <Button variant="ghost" size="sm" onClick={startEditing} className="text-primary hover:text-primary">
-            {budget ? 'Change limit' : 'Set budget'}
-          </Button>
-          {budget && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onRemove(budget)}
-              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            >
-              Remove
-            </Button>
-          )}
-        </div>
-      )}
-    </Card>
+    <form onSubmit={handleSubmit} className="mt-3 flex flex-wrap items-center gap-2">
+      <span className="text-sm text-muted-foreground">RM</span>
+      <MoneyInput
+        autoFocus
+        value={value}
+        onChange={setValue}
+        aria-label={`Monthly limit for ${category.name}`}
+        className="w-32"
+      />
+      <Button type="submit" disabled={busy}>
+        {busy ? 'Saving…' : 'Save'}
+      </Button>
+      <Button type="button" variant="outline" onClick={onDone}>
+        Cancel
+      </Button>
+      {error && <FormMessage className="w-full">{error}</FormMessage>}
+    </form>
   )
 }
