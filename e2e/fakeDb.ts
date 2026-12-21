@@ -5,6 +5,9 @@
 //
 // maxRows works like Supabase's "Max rows" setting: a read returns at most this many rows, so a
 // test can check that the app pages through anything longer.
+//
+// missingColumns acts like a database a migration hasn't reached yet: reading, writing or filtering
+// on one of these columns fails the way PostgREST does.
 import type { Route } from '@playwright/test'
 
 export type Row = Record<string, unknown>
@@ -89,7 +92,7 @@ function ordered(rows: Row[], order: string | null): Row[] {
   })
 }
 
-export function makeFakeDb(tables: Tables, { maxRows = 1000 }: { maxRows?: number } = {}) {
+export function makeFakeDb(tables: Tables, { maxRows = 1000, missingColumns = [] }: { maxRows?: number; missingColumns?: string[] } = {}) {
   let nextId = 5000
   const log: LoggedRequest[] = []
 
@@ -106,6 +109,18 @@ export function makeFakeDb(tables: Tables, { maxRows = 1000 }: { maxRows?: numbe
     const method = req.method()
     const prefer = req.headers()['prefer'] ?? ''
     log.push({ method, table, search: decodeURIComponent(url.search), body: req.postData() })
+
+    const missing = missingColumns.find(
+      (c) =>
+        url.searchParams.has(c) ||
+        (url.searchParams.get('select') ?? '').split(',').includes(c) ||
+        ([] as Row[]).concat(JSON.parse(req.postData() || '[]')).some((b) => c in b),
+    )
+    if (missing) {
+      return method === 'POST' || method === 'PATCH'
+        ? json(400, { code: 'PGRST204', message: `Could not find the '${missing}' column of '${table}' in the schema cache` })
+        : json(400, { code: '42703', message: `column ${table}.${missing} does not exist` })
+    }
 
     if (method === 'GET' || method === 'HEAD') {
       let rows = ordered(filter(tables[table], url.searchParams), url.searchParams.get('order'))

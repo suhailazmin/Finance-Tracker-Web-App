@@ -73,6 +73,37 @@ describe('groupImports', () => {
   it('is empty without imports', () => {
     expect(groupImports([])).toEqual([])
   })
+
+  const batch = (id: string | null, created_at: string, date: string, amount: number): ImportedRow => ({
+    ...imported('maybank', created_at, date, amount),
+    import_batch_id: id,
+  })
+
+  it('keeps two statements from the same bank apart by their batch id, even a minute apart', () => {
+    // statement A at 10:00 and statement B at 10:01: the time rule alone would make them one import
+    const batches = groupImports([
+      batch('a', '2026-12-01T10:00:00Z', '2026-10-05', 10),
+      batch('a', '2026-12-01T10:00:01Z', '2026-10-20', 20),
+      batch('b', '2026-12-01T10:01:00Z', '2026-11-05', 30),
+    ])
+    expect(batches.map((b) => [b.batchId, b.count, b.expenses])).toEqual([
+      ['b', 1, 30],
+      ['a', 2, 30],
+    ])
+    expect(batches[1]).toMatchObject({ from: '2026-10-05', to: '2026-10-20', importedAt: '2026-12-01T10:00:00Z' })
+  })
+
+  it('groups an older import without an id by time, apart from a newer one with an id', () => {
+    const batches = groupImports([
+      batch(null, '2026-12-01T10:00:00Z', '2026-10-05', 10),
+      batch('new', '2026-12-01T10:00:30Z', '2026-11-05', 30),
+      batch(null, '2026-12-01T10:00:01Z', '2026-10-06', 5),
+    ])
+    expect(batches.map((b) => [b.batchId, b.count])).toEqual([
+      ['new', 1],
+      [null, 2],
+    ])
+  })
 })
 
 describe('buildRows: lines that are skipped say why', () => {

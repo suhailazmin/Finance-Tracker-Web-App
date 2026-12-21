@@ -16,6 +16,7 @@ type Options = {
   data: Tables // what's in the database when the test starts
   maxRows: number // Supabase's "Max rows" setting
   signedIn: boolean
+  missingColumns: string[] // columns a migration hasn't added yet
 }
 
 export const test = base.extend<Options & { db: FakeDb }>({
@@ -23,9 +24,10 @@ export const test = base.extend<Options & { db: FakeDb }>({
   data: [async ({}, provide) => provide(sampleData()), { option: true }],
   maxRows: [1000, { option: true }],
   signedIn: [true, { option: true }],
+  missingColumns: [[], { option: true }],
 
-  db: async ({ context, data, maxRows }, provide) => {
-    const db = makeFakeDb(data, { maxRows })
+  db: async ({ context, data, maxRows, missingColumns }, provide) => {
+    const db = makeFakeDb(data, { maxRows, missingColumns })
     // anything that isn't the app itself or the fake Supabase project is refused
     await context.route(
       (url) => !['localhost', '127.0.0.1'].includes(url.hostname) && !url.hostname.endsWith('.supabase.co'),

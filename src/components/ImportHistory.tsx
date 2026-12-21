@@ -9,7 +9,7 @@ import SectionCard from './SectionCard'
 import { Button } from '@/components/ui/button'
 import { friendlyError } from '../lib/errors'
 import { formatRM } from '../lib/format'
-import { IMPORT_SOURCES, groupImports, type ImportBatch, type ImportedRow } from '../lib/importCheck'
+import { IMPORT_SOURCES, groupImports, isMissingBatchColumn, type ImportBatch, type ImportedRow } from '../lib/importCheck'
 import { SOURCES } from '../lib/importCsv'
 import { beginLoad, refreshAll, useRefreshVersion } from '../lib/refresh'
 import { supabase } from '../lib/supabase'
@@ -26,27 +26,40 @@ const span = (from: string, to: string) =>
 export default function ImportHistory() {
   const refreshVersion = useRefreshVersion()
   const [version, setVersion] = useState(0)
-  const [state, setState] = useState<{ batches: ImportBatch[] | null; error: string }>({ batches: null, error: '' })
+  // hasBatchColumn: false until the database has import_batch_id (supabase/migrations/20261221_import_batches.sql)
+  const [state, setState] = useState<{ batches: ImportBatch[] | null; error: string; hasBatchColumn: boolean }>({
+    batches: null,
+    error: '',
+    hasBatchColumn: true,
+  })
 
   useEffect(() => {
     let ignore = false
     const done = beginLoad()
     // every imported row: Supabase stops at 1,000 per request (even with a higher .limit), which
     // would cut the oldest import short
-    fetchAll<ImportedRow>((first, last) =>
-      supabase
-        .from('transactions')
-        .select('source, created_at, date, amount, type')
-        .in('source', [...IMPORT_SOURCES])
-        .order('created_at', { ascending: false })
-        .order('id')
-        .range(first, last)
-    ).then(({ data, error }) => {
+    const load = (columns: string) =>
+      fetchAll<ImportedRow>((first, last) =>
+        supabase
+          .from('transactions')
+          .select(columns)
+          .in('source', [...IMPORT_SOURCES])
+          .order('created_at', { ascending: false })
+          .order('id')
+          .range(first, last)
+      )
+    void (async () => {
+      let hasBatchColumn = true
+      let { data, error } = await load('source, created_at, date, amount, type, import_batch_id')
+      if (isMissingBatchColumn(error)) {
+        hasBatchColumn = false // grouped by time only until the migration runs
+        ;({ data, error } = await load('source, created_at, date, amount, type'))
+      }
       done()
       if (ignore) return
       const rows = data.map((r) => ({ ...r, amount: Number(r.amount) }))
-      setState({ batches: groupImports(rows), error: friendlyError(error) })
-    })
+      setState({ batches: groupImports(rows), error: friendlyError(error), hasBatchColumn })
+    })()
     return () => {
       ignore = true
       done()
@@ -54,13 +67,15 @@ export default function ImportHistory() {
   }, [version, refreshVersion])
 
   async function remove(b: ImportBatch) {
-    const { data, error } = await supabase
-      .from('transactions')
-      .delete()
-      .eq('source', b.source)
-      .gte('created_at', b.firstCreated)
-      .lte('created_at', b.lastCreated)
-      .select()
+    const query = supabase.from('transactions').delete().eq('source', b.source)
+    const { data, error } = await (b.batchId
+      ? // exactly the rows this import saved
+        query.eq('import_batch_id', b.batchId)
+      : // an older import without an id: its rows by time, never a newer import's rows
+        (state.hasBatchColumn ? query.is('import_batch_id', null) : query)
+          .gte('created_at', b.firstCreated)
+          .lte('created_at', b.lastCreated)
+    ).select()
     if (error) return friendlyError(error)
     const rows = data ?? []
     toast(`Removed the ${sourceName(b.source)} import`, {
@@ -83,7 +98,7 @@ export default function ImportHistory() {
       ) : (
         <ul className="-my-2 divide-y divide-border/70">
           {batches.slice(0, SHOWN).map((b) => (
-            <li key={b.firstCreated + b.source} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+            <li key={b.batchId ?? b.firstCreated + b.source} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
                 <FileSpreadsheet className="size-[18px]" aria-hidden="true" />
               </span>

@@ -216,6 +216,12 @@ alter table transactions add column if not exists goal_id uuid references saving
 alter table recurring_transactions add column if not exists goal_id uuid references savings_goals on delete set null;
 create index if not exists transactions_goal_idx on transactions (goal_id) where goal_id is not null;
 
+-- Which statement import added a transaction (also in supabase/migrations/20261221_import_batches.sql).
+-- Past imports groups by it, and removing an import deletes exactly its rows. Null for anything not
+-- imported, and for imports made before this column existed.
+alter table transactions add column if not exists import_batch_id uuid;
+create index if not exists transactions_import_batch_idx on transactions (user_id, import_batch_id) where import_batch_id is not null;
+
 -- Bill and budget reminders (also in supabase/migrations/20261204_reminders.sql). Written by the daily
 -- job with the service role key; people can only see and change their own rows.
 create table if not exists push_subscriptions (
