@@ -22,7 +22,7 @@ import { useCategoryRules } from '../hooks/useCategoryRules'
 import { useAccounts } from '../hooks/useAccounts'
 import { findRule } from '../lib/categorize'
 import { formatRM } from '../lib/format'
-import { checkDuplicates, type DuplicateCheck, type Existing } from '../lib/importCheck'
+import { checkDuplicates, isMissingBatchColumn, type DuplicateCheck, type Existing } from '../lib/importCheck'
 import {
   MAX_ROWS,
   SOURCES,
@@ -456,6 +456,9 @@ function Review({ sheet, mapping, source, accountId, categories, rules, onDone }
     setBusy(true)
     setImportError('')
     const inserted: { amount: number; type: TransactionType }[] = []
+    // one id for everything this import saves, so Past imports can remove exactly these rows
+    const batchId = crypto.randomUUID()
+    let withBatch = true
     const payload = selected.map((v) => ({
       date: v.row.date,
       description: v.row.description,
@@ -467,11 +470,18 @@ function Review({ sheet, mapping, source, accountId, categories, rules, onDone }
       ...(accountId ? { account_id: accountId } : {}),
     }))
     for (let i = 0; i < payload.length; i += 500) {
+      const chunk = payload.slice(i, i + 500)
       // the unique (user_id, import_hash) constraint skips anything already imported
-      const { data, error } = await supabase
-        .from('transactions')
-        .upsert(payload.slice(i, i + 500), { onConflict: 'user_id,import_hash', ignoreDuplicates: true })
-        .select('amount, type')
+      const save = () =>
+        supabase
+          .from('transactions')
+          .upsert(withBatch ? chunk.map((row) => ({ ...row, import_batch_id: batchId })) : chunk, { onConflict: 'user_id,import_hash', ignoreDuplicates: true })
+          .select('amount, type')
+      let { data, error } = await save()
+      if (withBatch && isMissingBatchColumn(error)) {
+        withBatch = false // this database doesn't have import_batch_id yet: save the older way
+        ;({ data, error } = await save())
+      }
       if (error) {
         setBusy(false)
         return setImportError(
