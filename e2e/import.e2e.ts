@@ -1,8 +1,10 @@
 // Importing a bank statement: review, import, the reconciliation, and no duplicates the second time.
+// Past imports keeps two statements from the same bank apart, and Remove takes out only one.
 import path from 'node:path'
 import { test, expect } from './test'
 
 const STATEMENT = path.join(import.meta.dirname, 'files', 'statement.csv') // six made-up lines
+const STATEMENT_B = path.join(import.meta.dirname, 'files', 'statement-b.csv') // four other made-up lines
 
 test('import a statement, then the same one again', async ({ page, db }) => {
   const before = db.tables.transactions.length
@@ -29,4 +31,62 @@ test('import a statement, then the same one again', async ({ page, db }) => {
   await expect(review).toContainText(/0\s*Ready to import/)
   await expect(review).toContainText(/6\s*Already in Monetra/)
   expect(db.tables.transactions).toHaveLength(before + 6)
+})
+
+// Imports one file into the Maybank account, from a fresh Import page (the made-up files read as "Other bank")
+async function importFile(page: import('@playwright/test').Page, file: string, count: number) {
+  await page.goto('/import')
+  await page.getByLabel('Add to account').selectOption({ label: 'Maybank' })
+  await page.locator('input[type=file]').setInputFiles(file)
+  await page.getByRole('button', { name: `Import ${count} transactions` }).click()
+  await expect(page.getByText(`Imported ${count} transactions`)).toBeVisible()
+}
+
+const pastImports = (page: import('@playwright/test').Page) =>
+  page.locator('[data-slot=card]', { has: page.getByRole('heading', { name: 'Past imports' }) })
+
+test('two statements from the same bank, moments apart, stay two imports; removing one keeps the other', async ({ page, db }) => {
+  const before = db.tables.transactions.length
+  await importFile(page, STATEMENT, 6)
+  await importFile(page, STATEMENT_B, 4) // seconds later: the old time rule would have merged them
+  const ids = new Set(db.tables.transactions.slice(before).map((t) => t.import_batch_id))
+  expect(ids.size).toBe(2)
+  expect(ids.has(undefined)).toBe(false)
+
+  await page.goto('/import')
+  const rows = pastImports(page).getByRole('listitem')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText('Other bank · 4 transactions')
+  await expect(rows.nth(1)).toContainText('Other bank · 6 transactions')
+
+  // remove the newer statement only
+  await rows.nth(0).getByRole('button', { name: 'Remove' }).click()
+  await page.getByRole('button', { name: 'Remove 4 transactions' }).click()
+  await expect(page.getByText('Removed the Other bank import')).toBeVisible()
+  await expect(rows).toHaveCount(1)
+  await expect(rows.nth(0)).toContainText('Other bank · 6 transactions')
+  const left = db.tables.transactions.slice(before)
+  expect(left).toHaveLength(6)
+  expect(left.some((t) => t.description === 'TNB ELECTRICITY')).toBe(false)
+  expect(left.some((t) => t.description === 'PETRONAS SETIA')).toBe(true)
+})
+
+test.describe('before the import-batch migration has run', () => {
+  test.use({ missingColumns: ['import_batch_id'] })
+
+  test('importing and removing still work, the older way', async ({ page, db }) => {
+    const before = db.tables.transactions.length
+    await importFile(page, STATEMENT, 6)
+    const imported = db.tables.transactions.slice(before)
+    expect(imported).toHaveLength(6)
+    expect(imported.every((t) => !('import_batch_id' in t))).toBe(true)
+
+    await page.goto('/import')
+    const rows = pastImports(page).getByRole('listitem')
+    await expect(rows).toHaveCount(1)
+    await rows.nth(0).getByRole('button', { name: 'Remove' }).click()
+    await page.getByRole('button', { name: 'Remove 6 transactions' }).click()
+    await expect(page.getByText('Removed the Other bank import')).toBeVisible()
+    expect(db.tables.transactions).toHaveLength(before)
+  })
 })
