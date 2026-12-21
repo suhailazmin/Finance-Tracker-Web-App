@@ -65,7 +65,7 @@ export default function RemindersCard() {
     >
       {support === 'not-configured' ? (
         <p className="text-sm text-muted-foreground">
-          Reminders aren’t set up for this copy of Monetra yet. Whoever runs it needs to add the reminder keys (see “Bill reminders” in the README).
+          Reminders aren’t set up for this copy of Monetra yet. Whoever runs it needs to add the reminder keys (see docs/reminders.md in the Monetra code).
         </p>
       ) : support === 'needs-install' ? (
         <p className="text-sm text-muted-foreground">
