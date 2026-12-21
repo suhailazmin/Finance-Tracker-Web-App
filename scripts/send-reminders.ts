@@ -15,7 +15,7 @@ import type { Category } from '../src/lib/types.ts'
 const env = process.env
 const missing = ['VITE_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'].filter((k) => !env[k])
 if (missing.length) {
-  console.log(`Reminders aren't set up yet (missing: ${missing.join(', ')}). See "Bill reminders" in the README.`)
+  console.log(`Reminders aren't set up yet (missing: ${missing.join(', ')}). See docs/reminders.md.`)
   process.exit(0)
 }
 
