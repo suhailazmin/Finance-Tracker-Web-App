@@ -45,25 +45,35 @@ export default function StatTile({ label, value, icon: Icon, keyColor, delta, de
         ? 'bg-secondary text-primary'
         : 'bg-destructive/10 text-destructive'
 
+  // laid out like shadcn-admin's figure cards: the label with its icon on the right, then the
+  // figure and how it compares
   const tile = (
-    <Card size="sm" className={cn('h-full gap-2.5 px-3.5 py-3.5 sm:gap-3 sm:px-4 sm:py-4', to && 'transition-[background-color,translate,box-shadow] duration-200 group-hover:bg-muted/40 group-hover:shadow-md motion-safe:group-hover:-translate-y-0.5', !to && className)}>
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span
-          className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary"
-          style={keyColor ? { backgroundColor: `color-mix(in srgb, ${keyColor} 16%, var(--card))`, color: keyColor } : undefined}
-        >
-          <Icon className="size-[18px]" aria-hidden="true" />
-        </span>
-        <p className="text-sm leading-tight font-semibold text-muted-foreground">
+    <Card
+      size="sm"
+      className={cn(
+        'h-full gap-2 px-4 py-4 sm:gap-2.5 sm:px-5',
+        to &&
+          'transition-[background-color,translate,box-shadow] duration-200 group-hover:bg-muted/40 group-hover:shadow-md motion-safe:group-hover:-translate-y-0.5',
+        !to && className
+      )}
+    >
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <p className="flex min-w-0 items-center gap-0.5 pt-1 text-sm leading-tight font-semibold text-muted-foreground">
           {label}
           {info && !to && <InfoTip term={info} className="-my-1 ml-0.5" />}
+          {to && <ChevronRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />}
         </p>
-        {to && <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+        <span
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary"
+          style={keyColor ? { backgroundColor: `color-mix(in srgb, ${keyColor} 16%, var(--card))`, color: keyColor } : undefined}
+        >
+          <Icon className="size-4" aria-hidden="true" />
+        </span>
       </div>
       <div>
-        <p className="text-lg font-extrabold tracking-tight whitespace-nowrap sm:text-2xl">{value}</p>
+        <p className="text-xl font-extrabold tracking-tight whitespace-nowrap sm:text-2xl">{value}</p>
         {delta && (
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
             {pct ? (
               <>
                 <span className={cn('inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-bold', tone)}>
@@ -81,7 +91,7 @@ export default function StatTile({ label, value, icon: Icon, keyColor, delta, de
             )}
           </p>
         )}
-        {detail && <p className="mt-1.5 text-xs text-muted-foreground">{detail}</p>}
+        {detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}
       </div>
     </Card>
   )

@@ -136,3 +136,32 @@ test('an expense added for a later date counts once in the forecast, not in the 
   await expect(card).toContainText('Already added for later this month')
   await expect(card).toContainText('Car service (20 Dec)')
 })
+
+test('Overview first; Trends holds the longer view, and a refresh keeps it', async ({ page }) => {
+  await page.goto('/')
+  const tabs = page.getByRole('tablist', { name: 'Dashboard view' })
+  await expect(tabs.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+  const heading = (name: string) => page.getByRole('heading', { level: 2, name })
+  await expect(heading('Recent transactions')).toBeVisible()
+  await expect(heading('Money in and out')).toHaveCount(0)
+
+  await tabs.getByRole('tab', { name: 'Trends' }).click()
+  await expect(page).toHaveURL(/\?view=trends$/)
+  for (const name of ['Money in and out', 'Savings goals', 'Daily spending']) await expect(heading(name)).toBeVisible()
+  await expect(heading('Recent transactions')).toHaveCount(0)
+
+  await page.reload()
+  await expect(tabs.getByRole('tab', { name: 'Trends' })).toHaveAttribute('aria-selected', 'true')
+  await expect(heading('Daily spending')).toBeVisible()
+  await tabs.getByRole('tab', { name: 'Overview' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(heading('Recent transactions')).toBeVisible()
+})
+
+test('on desktop, Add transaction sits beside the month', async ({ page }, testInfo) => {
+  test.skip(isPhone(testInfo), 'phones have the + in the tab bar')
+  await page.goto('/')
+  await page.locator('main').getByRole('link', { name: 'Add transaction' }).click()
+  await expect(page).toHaveURL(/\/transactions#add$/)
+  await expect(page.locator('#add')).toBeVisible()
+})

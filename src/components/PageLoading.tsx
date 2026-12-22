@@ -7,10 +7,10 @@ export default function PageLoading() {
         <div className="h-4 w-64 animate-pulse rounded bg-muted" />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="h-36 animate-pulse rounded-2xl bg-card ring-1 ring-border/80" />
-        <div className="h-36 animate-pulse rounded-2xl bg-card ring-1 ring-border/80" />
+        <div className="h-36 animate-pulse rounded-xl bg-card ring-1 ring-border" />
+        <div className="h-36 animate-pulse rounded-xl bg-card ring-1 ring-border" />
       </div>
-      <div className="h-64 animate-pulse rounded-2xl bg-card ring-1 ring-border/80" />
+      <div className="h-64 animate-pulse rounded-xl bg-card ring-1 ring-border" />
     </div>
   )
 }

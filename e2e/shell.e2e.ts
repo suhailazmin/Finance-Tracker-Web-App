@@ -9,6 +9,13 @@ test('the desktop sidebar groups the pages, marks the current one, and folds dow
   for (const group of ['Overview', 'Money', 'Setup']) await expect(nav.getByText(group, { exact: true })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Budgets' })).toHaveAttribute('aria-current', 'page')
   await expect(nav.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current', 'page')
+  // Accounts isn't mistaken for Account (your menu at the foot of the sidebar)
+  await page.goto('/accounts')
+  await expect(nav.getByRole('link', { name: 'Accounts' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('button', { name: 'Account menu' })).toHaveAttribute('data-active', 'false')
+  await page.goto('/account')
+  await expect(page.getByRole('button', { name: 'Account menu' })).toHaveAttribute('data-active', 'true')
+  await page.goto('/budgets')
 
   // folded, only the icons are left (the labels fade out); each page is named on hover, and it
   // stays folded next time
