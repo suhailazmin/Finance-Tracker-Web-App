@@ -14,7 +14,7 @@ import { usePhoneForm } from '../hooks/usePhoneForm'
 import TransactionList from '../components/TransactionList'
 import TransactionTable from '../components/TransactionTable'
 import TransactionToolbar, { type Scope } from '../components/TransactionToolbar'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import FormSheet from '../components/FormSheet'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { choicesFor } from '../lib/undo'
 import { Button } from '@/components/ui/button'
@@ -286,58 +286,46 @@ export default function Transactions() {
           </Card>
 
           {/* adding (#add) or editing a row, in a panel from the right */}
-          <Sheet
+          <FormSheet
+            id="add"
             open={adding || editing !== null}
-            onOpenChange={(open) => {
-              if (open) return
+            onClose={() => {
               if (adding) closeAdd()
               setEditing(null)
             }}
+            title={editing ? 'Edit transaction' : 'Add transaction'}
+            description={editing ? editing.description : 'Categories are picked automatically'}
+            focus="input[data-money]"
           >
-            <SheetContent
-              id="add"
-              className="w-full gap-0 overflow-y-auto sm:max-w-md"
-              onOpenAutoFocus={(e) => {
-                e.preventDefault()
-                ;(e.currentTarget as HTMLElement).querySelector<HTMLElement>('input[data-money]')?.focus()
-              }}
-            >
-              <SheetHeader className="px-6 pt-6">
-                <SheetTitle className="text-lg font-bold">{editing ? 'Edit transaction' : 'Add transaction'}</SheetTitle>
-                <SheetDescription>{editing ? editing.description : 'Categories are picked automatically'}</SheetDescription>
-              </SheetHeader>
-              <div className="px-6 pb-6">
-                {editing ? (
-                  <TransactionForm
-                    key={editing.id}
-                    categories={categories}
-                    accounts={choicesFor(accountNames, editing.account_id)}
-                    goals={choicesFor(goalNames, editing.goal_id)}
-                    rules={rules}
-                    initial={editing}
-                    onSubmit={async (input) => {
-                      const message = await view.update(editing.id, input)
-                      if (!message) setEditing(null)
-                      return message
-                    }}
-                    onCancel={() => setEditing(null)}
-                  />
-                ) : (
-                  <TransactionForm
-                    categories={categories}
-                    accounts={activeAccounts}
-                    goals={goals}
-                    rules={rules}
-                    onSubmit={async (input) => {
-                      const message = await handleAdd(input)
-                      if (!message) closeAdd()
-                      return message
-                    }}
-                  />
-                )}
-              </div>
-            </SheetContent>
-          </Sheet>
+            {editing ? (
+              <TransactionForm
+                key={editing.id}
+                categories={categories}
+                accounts={choicesFor(accountNames, editing.account_id)}
+                goals={choicesFor(goalNames, editing.goal_id)}
+                rules={rules}
+                initial={editing}
+                onSubmit={async (input) => {
+                  const message = await view.update(editing.id, input)
+                  if (!message) setEditing(null)
+                  return message
+                }}
+                onCancel={() => setEditing(null)}
+              />
+            ) : (
+              <TransactionForm
+                categories={categories}
+                accounts={activeAccounts}
+                goals={goals}
+                rules={rules}
+                onSubmit={async (input) => {
+                  const message = await handleAdd(input)
+                  if (!message) closeAdd()
+                  return message
+                }}
+              />
+            )}
+          </FormSheet>
         </div>
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

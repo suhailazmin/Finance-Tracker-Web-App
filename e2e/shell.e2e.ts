@@ -45,6 +45,13 @@ test('search opens with Ctrl+K and goes to the page you pick', async ({ page }, 
   await expect(page).toHaveURL(/\/budgets$/)
   await expect(search).toBeHidden()
   await expect(page.getByRole('heading', { level: 1, name: 'Budgets' })).toBeVisible()
+
+  // an action opens that page's form, in its panel
+  await page.keyboard.press('Control+k')
+  await search.getByPlaceholder('Type a page or an action…').fill('move money')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/accounts#move$/)
+  await expect(page.getByRole('dialog', { name: 'Move money' })).toBeVisible()
 })
 
 test('on a phone, the search button opens the same menu; Add transaction opens the form', async ({ page }, testInfo) => {

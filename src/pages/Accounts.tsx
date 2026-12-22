@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import AccountIcon from '../components/AccountIcon'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
+import FormSheet from '../components/FormSheet'
 import { ErrorAlert, FormMessage } from '../components/Feedback'
 import Field from '../components/Field'
 import InfoTip from '../components/InfoTip'
@@ -19,6 +20,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { cn } from '@/lib/utils'
 import { useAccounts } from '../hooks/useAccounts'
 import { usePhoneForm } from '../hooks/usePhoneForm'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { ACCOUNT_TYPES, accountTypeLabel, balanceDate, isDebt } from '../lib/accounts'
 import { formatRM } from '../lib/format'
 import type { Account, AccountInput, AccountType, SavingsGoal } from '../lib/types'
@@ -38,6 +40,14 @@ export default function Accounts() {
   const addForm = usePhoneForm('#add')
   const moveForm = usePhoneForm('#move', 'input[data-money]')
   const noAccounts = loaded && active.length === 0 // then the form is the next step, so it stays open
+  // computers: the list gets the full width and each form slides in from the right, opened from the
+  // page header (or a link to #add / #move)
+  const wide = !useIsMobile()
+  const canMove = active.length >= 2
+  const closeOnSuccess = (form: { hide: () => void }) => (message: string | undefined) => {
+    if (!message) form.hide()
+    return message
+  }
   const close = (form: { hide: () => void }) => (
     <Button variant="ghost" size="sm" className="lg:hidden" onClick={form.hide}>
       <X /> Close
@@ -46,33 +56,77 @@ export default function Accounts() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Accounts" description="What’s in each of your accounts, and what you’re worth overall." />
+      <PageHeader
+        title="Accounts"
+        description="What’s in each of your accounts, and what you’re worth overall."
+        actions={
+          wide &&
+          !missingTable && (
+            <div className="flex flex-wrap items-center gap-2">
+              {canMove && (
+                <Button variant="outline" onClick={moveForm.show}>
+                  <ArrowLeftRight /> Move money
+                </Button>
+              )}
+              <Button onClick={addForm.show}>
+                <Plus /> Add an account
+              </Button>
+            </div>
+          )
+        }
+      />
       {error && <ErrorAlert message={error} />}
 
       {missingTable ? (
         <MigrationNotice what="Accounts" file="supabase/migrations/20261202_accounts.sql" sql={migrationSql} />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div className="order-2 space-y-6 lg:sticky lg:top-24 lg:order-1">
-            <div id="add" className={cn('scroll-mt-24', !addForm.open && !noAccounts && 'hidden lg:block')}>
-              <SectionCard title="Add an account" icon={Plus} actions={!noAccounts && close(addForm)}>
-                <AccountForm onSubmit={accounts.add} existing={accounts.accounts} />
-              </SectionCard>
-            </div>
-            {active.length >= 2 && (
-              <div id="move" className={cn('scroll-mt-24', !moveForm.open && 'hidden lg:block')}>
-                <SectionCard
+        <div className={cn('grid grid-cols-1 items-start gap-6', !wide && 'lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')}>
+          {wide ? (
+            <>
+              <FormSheet
+                id="add"
+                open={addForm.open}
+                onClose={addForm.hide}
+                title="Add an account"
+                description="With what your bank or e-wallet app shows today."
+              >
+                <AccountForm onSubmit={(input) => accounts.add(input).then(closeOnSuccess(addForm))} existing={accounts.accounts} />
+              </FormSheet>
+              {canMove && (
+                <FormSheet
+                  id="move"
+                  open={moveForm.open}
+                  onClose={moveForm.hide}
                   title="Move money"
                   description="Between two of your accounts. Not counted as spending or income."
-                  icon={ArrowLeftRight}
-                  tone="orange"
-                  actions={close(moveForm)}
+                  focus="input[data-money]"
                 >
-                  <TransferForm accounts={active} goals={goals} onTransfer={accounts.transfer} />
+                  <TransferForm accounts={active} goals={goals} onTransfer={(input) => accounts.transfer(input).then(closeOnSuccess(moveForm))} />
+                </FormSheet>
+              )}
+            </>
+          ) : (
+            <div className="order-2 space-y-6 lg:sticky lg:top-24 lg:order-1">
+              <div id="add" className={cn('scroll-mt-24', !addForm.open && !noAccounts && 'hidden lg:block')}>
+                <SectionCard title="Add an account" icon={Plus} actions={!noAccounts && close(addForm)}>
+                  <AccountForm onSubmit={accounts.add} existing={accounts.accounts} />
                 </SectionCard>
               </div>
-            )}
-          </div>
+              {active.length >= 2 && (
+                <div id="move" className={cn('scroll-mt-24', !moveForm.open && 'hidden lg:block')}>
+                  <SectionCard
+                    title="Move money"
+                    description="Between two of your accounts. Not counted as spending or income."
+                    icon={ArrowLeftRight}
+                    tone="orange"
+                    actions={close(moveForm)}
+                  >
+                    <TransferForm accounts={active} goals={goals} onTransfer={accounts.transfer} />
+                  </SectionCard>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="order-1 space-y-6 lg:order-2">
             {active.length > 0 && (
@@ -101,14 +155,30 @@ export default function Accounts() {
                 </div>
               </div>
               {loaded && active.length === 0 ? (
-                <EmptyState title="No accounts yet">
-                  Add your bank account, e-wallet, cash or credit card with today’s balance. Then pick the account when you add a transaction,
-                  and Monetra keeps the balance up to date.
+                <EmptyState
+                  title="No accounts yet"
+                  action={
+                    wide && (
+                      <Button onClick={addForm.show}>
+                        <Plus /> Add your first account
+                      </Button>
+                    )
+                  }
+                >
+                  Add your bank account, e-wallet, cash or credit card with today’s balance. Then pick the account when you add a transaction, and
+                  Monetra keeps the balance up to date.
                 </EmptyState>
               ) : (
                 <ul className="divide-y divide-border/70">
                   {active.map((a) => (
-                    <AccountRow key={a.id} account={a} balance={balances.get(a.id) ?? 0} onSave={(input) => accounts.update(a.id, input)} onRemove={() => accounts.remove(a)} existing={accounts.accounts} />
+                    <AccountRow
+                      key={a.id}
+                      account={a}
+                      balance={balances.get(a.id) ?? 0}
+                      onSave={(input) => accounts.update(a.id, input)}
+                      onRemove={() => accounts.remove(a)}
+                      existing={accounts.accounts}
+                    />
                   ))}
                 </ul>
               )}
@@ -145,8 +215,8 @@ export default function Accounts() {
               </div>
             )}
             <p className="text-xs text-muted-foreground">
-              Balances count the transactions you tag with each account from the date you added its balance. Compare with your bank app now and then, and
-              edit the balance if they drift apart.
+              Balances count the transactions you tag with each account from the date you added its balance. Compare with your bank app now and then,
+              and edit the balance if they drift apart.
             </p>
           </div>
         </div>
@@ -185,7 +255,8 @@ function AccountForm({
     e.preventDefault()
     const clean = name.trim().replace(/\s+/g, ' ')
     if (!clean) return setError('Give the account a name, e.g. Maybank savings.')
-    if (existing.some((a) => a.id !== initial?.id && a.name.toLowerCase() === clean.toLowerCase())) return setError(`You already have an account called “${clean}”.`)
+    if (existing.some((a) => a.id !== initial?.id && a.name.toLowerCase() === clean.toLowerCase()))
+      return setError(`You already have an account called “${clean}”.`)
     setBusy(true)
     const message = await onSubmit({ name: clean, type, opening_balance: signed, opening_date: date, color: initial?.color ?? null })
     setBusy(false)
@@ -216,11 +287,7 @@ function AccountForm({
           </NativeSelect>
         </Field>
         <Field
-          label={
-            <span className="inline-flex items-center gap-1">
-              {card ? 'Amount you owe now (RM)' : 'Balance now (RM)'}
-            </span>
-          }
+          label={<span className="inline-flex items-center gap-1">{card ? 'Amount you owe now (RM)' : 'Balance now (RM)'}</span>}
           hint={card ? 'From your card statement or app. 0 if it’s paid off.' : 'What your bank or e-wallet app shows today.'}
         >
           <MoneyInput value={balance} onChange={setBalance} />
@@ -289,7 +356,12 @@ function AccountRow({
           <Button variant="outline" size="sm" onClick={() => (left === 0 ? archive() : setConfirmArchive(true))}>
             <Archive /> Archive
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setConfirm(true)} className="text-destructive hover:bg-destructive/10 hover:text-destructive">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setConfirm(true)}
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          >
             <Trash2 /> Delete
           </Button>
         </div>
@@ -403,7 +475,12 @@ function TransferForm({
     <form onSubmit={submit} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="From">{picker(from, setFrom)}</Field>
-        <Field label="To" hint={accounts.find((a) => a.id === to)?.type === 'credit_card' ? 'Paying off the card: not spending, the purchases already were.' : undefined}>
+        <Field
+          label="To"
+          hint={
+            accounts.find((a) => a.id === to)?.type === 'credit_card' ? 'Paying off the card: not spending, the purchases already were.' : undefined
+          }
+        >
           {picker(to, setTo)}
         </Field>
         <Field label="Amount (RM)">
@@ -415,7 +492,12 @@ function TransferForm({
       </div>
       {intoSavings && <GoalSelect goals={goals} value={goalId} onChange={setGoalId} />}
       <Field label="Note (optional)">
-        <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={from && to ? `Transfer: ${nameOf(from)} → ${nameOf(to)}` : 'e.g. Monthly ASB'} maxLength={120} />
+        <Input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder={from && to ? `Transfer: ${nameOf(from)} → ${nameOf(to)}` : 'e.g. Monthly ASB'}
+          maxLength={120}
+        />
       </Field>
       <Button type="submit" disabled={busy}>
         <ArrowLeftRight /> {busy ? 'Moving…' : 'Move money'}
