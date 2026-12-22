@@ -23,7 +23,7 @@ import MoneyInput from '../components/MoneyInput'
 const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/
 
 export default function Goals() {
-  const { goals, loaded, error, add, update, remove, contribute } = useSavingsGoals()
+  const { goals, loaded, error, progressComplete, add, update, remove, contribute } = useSavingsGoals()
   const hasEmergencyFund = goals.some((g) => g.name.trim().toLowerCase() === EMERGENCY_FUND_NAME.toLowerCase())
   // phones: the new-goal form is folded away until asked for, unless there are no goals yet
   const newGoal = usePhoneForm('#add')
@@ -45,6 +45,7 @@ export default function Goals() {
             <GoalCard
               key={g.id}
               goal={g}
+              progressLocked={!progressComplete}
               onUpdate={(input) => update(g.id, input)}
               onContribute={(amount) => contribute(g, amount)}
               onRemove={() => remove(g.id, g.name)}
@@ -144,12 +145,13 @@ function EmergencyFundSuggestion({ onCreate }: { onCreate: (input: SavingsGoalIn
 
 type GoalCardProps = {
   goal: SavingsGoal
+  progressLocked: boolean // linked transfers didn't load: progress shown is only the hand-entered part
   onUpdate: (input: SavingsGoalInput) => Promise<string | undefined>
   onContribute: (amount: number) => Promise<string | undefined>
   onRemove: () => Promise<string | undefined>
 }
 
-function GoalCard({ goal, onUpdate, onContribute, onRemove }: GoalCardProps) {
+function GoalCard({ goal, progressLocked, onUpdate, onContribute, onRemove }: GoalCardProps) {
   const [editing, setEditing] = useState(false)
   // adding to or withdrawing from the goal: folded into one button until it's needed
   const [moving, setMoving] = useState(false)
@@ -198,6 +200,7 @@ function GoalCard({ goal, onUpdate, onContribute, onRemove }: GoalCardProps) {
       <SectionCard title={`Edit “${goal.name}”`} icon={Pencil}>
         <GoalForm
           initial={goal}
+          progressLocked={progressLocked}
           onSubmit={async (input) => {
             const error = await onUpdate(input)
             if (!error) setEditing(false)
@@ -270,7 +273,7 @@ function GoalCard({ goal, onUpdate, onContribute, onRemove }: GoalCardProps) {
           {message && <FormMessage ok={message.ok}>{message.text}</FormMessage>}
         </form>
       ) : (
-        <Button variant="outline" className="mt-4" onClick={() => setMoving(true)}>
+        <Button variant="outline" className="mt-4" onClick={() => setMoving(true)} disabled={progressLocked} title={progressLocked ? 'Can’t be changed until linked transfers load' : undefined}>
           <ArrowUpDown />
           Add or withdraw
         </Button>
