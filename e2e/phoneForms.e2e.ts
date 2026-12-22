@@ -1,7 +1,6 @@
 // On a phone, Accounts, Savings goals, Auto-categorize and Categories show what you have first and fold their
-// forms away until you ask for one, like Transactions. On a computer, Accounts, Savings goals and
-// Recurring open theirs in a panel from the right (the same steps: a button, #add, Close or Back);
-// Auto-categorize and Categories keep theirs on the page.
+// forms away until you ask for one, like Transactions. On a computer, those and Recurring open theirs
+// in a panel from the right (the same steps: a button, #add, Close or Back).
 import { test, expect, isPhone } from './test'
 
 // panel: the form folds away on a computer too (in a panel); phone: false when only computers fold it
@@ -10,8 +9,8 @@ const forms = [
   { page: '/accounts', button: 'Move money', form: '#move', heading: 'Move money', panel: true },
   { page: '/goals', button: 'New goal', form: '#add', heading: 'New goal', panel: true },
   { page: '/recurring', button: 'New recurring item', form: '#add', heading: 'New recurring item', panel: true, phone: false },
-  { page: '/rules', button: 'Add a rule', form: '#add', heading: 'Add a rule' },
-  { page: '/categories', button: 'Add a category', form: '#add', heading: 'New category' },
+  { page: '/rules', button: 'Add a rule', form: '#add', heading: 'Add a rule', panel: true },
+  { page: '/categories', button: 'Add a category', form: '#add', heading: 'New category', panel: true },
 ]
 
 for (const f of forms) {
@@ -79,6 +78,29 @@ test('on a computer, a new goal and a new recurring item are added from their pa
   await expect(item).toBeHidden()
   await expect(page.locator('main li', { hasText: 'Spotify' })).toBeVisible()
   expect(db.tables.recurring_transactions.some((r) => r.description === 'Spotify' && r.amount === 45)).toBe(true)
+})
+
+test('on a computer, a category and a rule are added from their panels', async ({ page, db }, testInfo) => {
+  test.skip(isPhone(testInfo), 'computers only')
+  await page.goto('/categories')
+  await page.getByRole('button', { name: 'Add a category', exact: true }).click()
+  const category = page.locator('#add')
+  await category.getByLabel('Name').fill('Parking')
+  await category.getByRole('button', { name: 'Add category' }).click()
+  await expect(category).toBeHidden()
+  await expect(page.locator('main li', { hasText: 'Parking' })).toBeVisible()
+  const parking = db.tables.categories.find((c) => c.name === 'Parking')
+  expect(parking?.type).toBe('expense')
+
+  await page.goto('/rules')
+  await page.getByRole('button', { name: 'Add a rule', exact: true }).click()
+  const rule = page.locator('#add')
+  await rule.getByLabel('Keyword', { exact: true }).fill('wilayah parking')
+  await rule.getByRole('combobox', { name: /^Category/ }).selectOption({ label: 'Parking' })
+  await rule.getByRole('button', { name: 'Add rule' }).click()
+  await expect(rule).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Delete rule WILAYAH PARKING' })).toBeVisible()
+  expect(db.tables.category_rules.some((r) => r.keyword === 'WILAYAH PARKING' && r.category_id === parking?.id)).toBe(true)
 })
 
 test('Auto-categorize on a phone: your rules before “Try it”', async ({ page }, testInfo) => {
