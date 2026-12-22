@@ -75,12 +75,13 @@ scripts/
 src/
 ├── pages/           Dashboard, Transactions, Import, Recurring, Budgets, Goals, Accounts, Categories, Rules, Account, Login
 │                    (each loads on demand)
-├── components/      Layout (sidebar + phone tab bar), cards, forms, forecast, pull-to-refresh, dialogs
+├── components/      Layout (sidebar, header, phone tab bar, Ctrl+K search), cards, forms, forecast, pull-to-refresh, dialogs
 │   ├── charts/      Cashflow, daily spending and category breakdown
 │   └── ui/          shadcn/ui components
 ├── hooks/           Data hooks (useTransactions, useTransactionSearch, useRecurring, useBudgets, …)
 ├── lib/             Supabase client and money logic: totals, forecast, account balances, goals, recurring dates,
-│                    CSV import/export, categorization rules, offline outbox, theme, hide-amounts, undo
+│                    CSV import/export, categorization rules, offline outbox, theme, hide-amounts, undo,
+│                    the list of pages (nav.ts)
 ├── auth/            Session context and the route guard
 └── assets/          Monetra logos
 e2e/                 Browser tests (Playwright), with a fake Supabase and made-up data
