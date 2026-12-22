@@ -24,7 +24,7 @@ export default function DashboardHero({ month, surplus, income, expenses, curren
   const greeting = `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${name ? `, ${name}` : ''}`
 
   return (
-    <section className="relative flex h-full flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-brand-forest to-brand-leaf p-5 text-white shadow-xl shadow-brand-forest/25 sm:min-h-52 sm:p-6">
+    <section className="relative flex h-full flex-col justify-between overflow-hidden rounded-xl bg-gradient-to-br from-brand-forest to-brand-leaf p-5 text-white shadow-md shadow-brand-forest/20 sm:min-h-52 sm:p-6">
       {/* soft decorative shapes */}
       <span className="pointer-events-none absolute -top-20 -right-16 size-64 rounded-full bg-white/10" aria-hidden="true" />
       <span className="pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full bg-brand-orange/15" aria-hidden="true" />

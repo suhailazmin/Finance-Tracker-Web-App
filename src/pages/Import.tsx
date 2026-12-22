@@ -17,6 +17,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
 import { cn } from '@/lib/utils'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useCategories } from '../hooks/useCategories'
 import { useCategoryRules } from '../hooks/useCategoryRules'
 import { isMissingAccounts, useAccounts } from '../hooks/useAccounts'
@@ -163,7 +165,7 @@ export default function Import() {
                 onDragLeave={() => setDragOver(false)}
                 onDrop={onDrop}
                 className={cn(
-                  'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors focus-within:ring-3 focus-within:ring-ring/50',
+                  'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors focus-within:ring-3 focus-within:ring-ring/50',
                   dragOver ? 'border-primary bg-secondary' : 'border-border hover:border-primary/50 hover:bg-muted/40'
                 )}
               >
@@ -184,8 +186,8 @@ export default function Import() {
               </label>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              Download your transaction history as <strong>CSV</strong> from your bank or e-wallet’s website or app. Your file is read
-              on this device; only the transactions you import are saved.
+              Download your transaction history as <strong>CSV</strong> from your bank or e-wallet’s website or app. Your file is read on this device;
+              only the transactions you import are saved.
             </p>
             {readError && <FormMessage className="mt-3">{readError}</FormMessage>}
           </SectionCard>
@@ -294,19 +296,12 @@ function ColumnMapping({ sheet, mapping, onChange }: { sheet: Sheet; mapping: Ma
 }
 
 // Column picker; each option shows "Header (e.g. first value)" so it's obvious which column is which
-function ColumnSelect({
-  sheet,
-  value,
-  onPick,
-  optional,
-}: {
-  sheet: Sheet
-  value: number
-  onPick: (i: number) => void
-  optional?: boolean
-}) {
+function ColumnSelect({ sheet, value, onPick, optional }: { sheet: Sheet; value: number; onPick: (i: number) => void; optional?: boolean }) {
   const example = (i: number) => {
-    const sample = sheet.rows.slice(0, 8).map((r) => r[i]).find(Boolean)
+    const sample = sheet.rows
+      .slice(0, 8)
+      .map((r) => r[i])
+      .find(Boolean)
     return sample ? ` (e.g. ${sample.length > 22 ? sample.slice(0, 21) + '…' : sample})` : ''
   }
   return (
@@ -358,6 +353,8 @@ function Review({ sheet, mapping, source, accountId, categories, rules, onDone }
   const [importError, setImportError] = useState('')
   const [view, setView] = useState<View>('all')
   const [filter, setFilter] = useState('')
+  // computers: the rows as a table, after shadcn-admin's tables (phones keep a list)
+  const wide = !useIsMobile()
 
   // fingerprint each row, then compare with what's already in Monetra for those dates:
   // the same line imported before, or the same date and amount added some other way. Both only
@@ -441,10 +438,15 @@ function Review({ sheet, mapping, source, accountId, categories, rules, onDone }
 
   const needle = filter.trim().toLowerCase()
   const listed = views.filter(
-    (v) =>
-      (view === 'all' || (view === 'import' ? v.include : !v.include)) &&
-      (!needle || v.row.description.toLowerCase().includes(needle))
+    (v) => (view === 'all' || (view === 'import' ? v.include : !v.include)) && (!needle || v.row.description.toLowerCase().includes(needle))
   )
+
+  const tickAll = () =>
+    setEdits((all) => {
+      const next = { ...all }
+      for (const v of importable) next[v.row.line] = { ...next[v.row.line], include: !allOn }
+      return next
+    })
 
   // bulk: one category for every listed row of that category's type
   function setCategoryForListed(categoryId: string) {
@@ -458,7 +460,8 @@ function Review({ sheet, mapping, source, accountId, categories, rules, onDone }
     })
     const others = listed.filter((v) => !v.duplicate).length - targets.length
     toast.success(`${category.name} set for ${targets.length} row${targets.length === 1 ? '' : 's'}`, {
-      description: others > 0 ? `${others} ${category.type === 'expense' ? 'income' : 'expense'} row${others === 1 ? '' : 's'} kept their category.` : undefined,
+      description:
+        others > 0 ? `${others} ${category.type === 'expense' ? 'income' : 'expense'} row${others === 1 ? '' : 's'} kept their category.` : undefined,
     })
   }
 
@@ -485,7 +488,10 @@ function Review({ sheet, mapping, source, accountId, categories, rules, onDone }
       const save = () =>
         supabase
           .from('transactions')
-          .upsert(withBatch ? chunk.map((row) => ({ ...row, import_batch_id: batchId })) : chunk, { onConflict: 'user_id,import_hash', ignoreDuplicates: true })
+          .upsert(withBatch ? chunk.map((row) => ({ ...row, import_batch_id: batchId })) : chunk, {
+            onConflict: 'user_id,import_hash',
+            ignoreDuplicates: true,
+          })
           .select('amount, type')
       let { data, error } = await save()
       if (withBatch && isMissingBatchColumn(error)) {
@@ -521,7 +527,13 @@ function Review({ sheet, mapping, source, accountId, categories, rules, onDone }
       possibleLeftOut: possibleOut,
       leftOutByYou,
       from: selected.map((v) => v.row.date).sort()[0] ?? sortedDates[0] ?? '',
-      to: selected.map((v) => v.row.date).sort().at(-1) ?? sortedDates.at(-1) ?? '',
+      to:
+        selected
+          .map((v) => v.row.date)
+          .sort()
+          .at(-1) ??
+        sortedDates.at(-1) ??
+        '',
     })
   }
 
@@ -579,17 +591,7 @@ function Review({ sheet, mapping, source, accountId, categories, rules, onDone }
           {checkError && <ErrorAlert message={checkError} />}
           <div className="flex flex-wrap items-center gap-2">
             {importButton()}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                setEdits((all) => {
-                  const next = { ...all }
-                  for (const v of importable) next[v.row.line] = { ...next[v.row.line], include: !allOn }
-                  return next
-                })
-              }
-            >
+            <Button variant="ghost" size="sm" onClick={tickAll}>
               {allOn ? 'Untick all' : 'Tick all'}
             </Button>
           </div>
@@ -650,81 +652,17 @@ function Review({ sheet, mapping, source, accountId, categories, rules, onDone }
         ) : listed.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-muted-foreground">No rows match. Clear the filter or pick All.</p>
         ) : (
-          <ul className="divide-y divide-border/70">
-            {listed.slice(0, shown).map((v) => {
-              const category = v.categoryId ? categoryById.get(v.categoryId) : undefined
-              return (
-                <li
-                  key={v.row.line}
-                  className={cn('flex items-start gap-3 px-5 py-3', v.duplicate && 'bg-muted/40 opacity-60', v.possible && !v.include && 'bg-brand-orange/5')}
-                >
-                  <Checkbox
-                    className="mt-1"
-                    checked={v.include}
-                    disabled={v.duplicate}
-                    onCheckedChange={(on) => edit(v.row.line, { include: on === true })}
-                    aria-label={`Import ${v.row.description}`}
-                  />
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="min-w-0 text-sm font-bold wrap-break-word">{v.row.description}</p>
-                      <p className={cn('text-sm font-extrabold whitespace-nowrap', v.type === 'income' ? 'text-primary' : 'text-foreground')}>
-                        {v.type === 'income' ? '+' : '−'}
-                        {formatRM(v.row.amount)}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="text-muted-foreground">{shortDate(v.row.date)}</span>
-                      {fixedLines.has(v.row.line) && <Badge variant="outline">Fixed by you</Badge>}
-                      {v.duplicate ? (
-                        <Badge variant="secondary">Already in Monetra</Badge>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => edit(v.row.line, { type: v.type === 'income' ? 'expense' : 'income', categoryId: undefined })}
-                            title="Tap to switch between expense and income"
-                            className={cn(
-                              'rounded-full px-2 py-0.5 font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                              v.type === 'income' ? 'bg-secondary text-primary' : 'bg-brand-orange/20 text-brand-orange-ink'
-                            )}
-                          >
-                            {v.type === 'income' ? 'Income' : 'Expense'} ⇄
-                          </button>
-                          <NativeSelect
-                            size="sm"
-                            className="max-w-44"
-                            value={v.categoryId}
-                            onChange={(e) => edit(v.row.line, { categoryId: e.target.value })}
-                            aria-label={`Category for ${v.row.description}`}
-                          >
-                            <NativeSelectOption value="">Uncategorized</NativeSelectOption>
-                            {categories
-                              .filter((c) => c.type === v.type)
-                              .map((c) => (
-                                <NativeSelectOption key={c.id} value={c.id}>
-                                  {c.name}
-                                </NativeSelectOption>
-                              ))}
-                          </NativeSelect>
-                          {v.auto && category && <span className="text-primary">✨ auto</span>}
-                        </>
-                      )}
-                    </div>
-                    {v.possible && (
-                      <p className="flex items-start gap-1.5 text-xs text-brand-orange-ink">
-                        <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                        <span>
-                          Might be a duplicate: you already have “{v.possible.description}” on {shortDate(v.possible.date)} for{' '}
-                          {formatRM(v.possible.amount)}. {v.include ? 'It will be imported anyway.' : 'Tick it to import it anyway.'}
-                        </span>
-                      </p>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+          <RowList
+            wide={wide}
+            rows={listed.slice(0, shown)}
+            allOn={allOn}
+            someOn={selected.length > 0}
+            onTickAll={tickAll}
+            fixedLines={fixedLines}
+            categories={categories}
+            categoryById={categoryById}
+            edit={edit}
+          />
         )}
 
         {listed.length > shown && (
@@ -744,14 +682,177 @@ function Review({ sheet, mapping, source, accountId, categories, rules, onDone }
   )
 }
 
-function Stat({ value, label, tone, children }: { value: number; label: string; tone?: 'good' | 'warning'; children?: ReactNode }) {
-  return (
-    <div
+type RowView = {
+  row: Row
+  duplicate: boolean
+  possible: Existing | null
+  type: TransactionType
+  categoryId: string
+  auto: boolean
+  include: boolean
+}
+
+type RowListProps = {
+  wide: boolean
+  rows: RowView[]
+  allOn: boolean
+  someOn: boolean
+  onTickAll: () => void
+  fixedLines: Set<number>
+  categories: Category[]
+  categoryById: Map<string, Category>
+  edit: (line: number, patch: Edit) => void
+}
+
+// the rows to review: a table on a computer, a list on a phone, with the same controls in each
+function RowList({ wide, rows, allOn, someOn, onTickAll, fixedLines, categories, categoryById, edit }: RowListProps) {
+  const tick = (v: RowView, className?: string) => (
+    <Checkbox
+      className={className}
+      checked={v.include}
+      disabled={v.duplicate}
+      onCheckedChange={(on) => edit(v.row.line, { include: on === true })}
+      aria-label={`Import ${v.row.description}`}
+    />
+  )
+  const amount = (v: RowView) => (
+    <span className={cn('text-sm font-extrabold whitespace-nowrap', v.type === 'income' ? 'text-primary' : 'text-foreground')}>
+      {v.type === 'income' ? '+' : '−'}
+      {formatRM(v.row.amount)}
+    </span>
+  )
+  const typeSwitch = (v: RowView) => (
+    <button
+      type="button"
+      onClick={() => edit(v.row.line, { type: v.type === 'income' ? 'expense' : 'income', categoryId: undefined })}
+      title="Tap to switch between expense and income"
       className={cn(
-        'rounded-xl px-3 py-2.5',
-        tone === 'good' ? 'bg-secondary' : tone === 'warning' ? 'bg-brand-orange/15' : 'bg-muted/60'
+        'rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        v.type === 'income' ? 'bg-secondary text-primary' : 'bg-brand-orange/20 text-brand-orange-ink'
       )}
     >
+      {v.type === 'income' ? 'Income' : 'Expense'} ⇄
+    </button>
+  )
+  const categoryPick = (v: RowView) => (
+    <>
+      <NativeSelect
+        size="sm"
+        className="max-w-44"
+        value={v.categoryId}
+        onChange={(e) => edit(v.row.line, { categoryId: e.target.value })}
+        aria-label={`Category for ${v.row.description}`}
+      >
+        <NativeSelectOption value="">Uncategorized</NativeSelectOption>
+        {categories
+          .filter((c) => c.type === v.type)
+          .map((c) => (
+            <NativeSelectOption key={c.id} value={c.id}>
+              {c.name}
+            </NativeSelectOption>
+          ))}
+      </NativeSelect>
+      {v.auto && v.categoryId && categoryById.has(v.categoryId) && <span className="whitespace-nowrap text-primary">✨ auto</span>}
+    </>
+  )
+  const maybeDuplicate = (v: RowView) =>
+    v.possible && (
+      <p className="flex items-start gap-1.5 text-xs text-brand-orange-ink">
+        <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          Might be a duplicate: you already have “{v.possible.description}” on {shortDate(v.possible.date)} for {formatRM(v.possible.amount)}.{' '}
+          {v.include ? 'It will be imported anyway.' : 'Tick it to import it anyway.'}
+        </span>
+      </p>
+    )
+  const fixed = (v: RowView) => fixedLines.has(v.row.line) && <Badge variant="outline">Fixed by you</Badge>
+  const rowTone = (v: RowView) => cn(v.duplicate && 'bg-muted/40 opacity-60', v.possible && !v.include && 'bg-brand-orange/5')
+
+  if (wide) {
+    return (
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="w-10 pl-5">
+              <Checkbox
+                checked={allOn ? true : someOn ? 'indeterminate' : false}
+                onCheckedChange={onTickAll}
+                aria-label={allOn ? 'Untick all rows' : 'Tick all rows'}
+              />
+            </TableHead>
+            <TableHead className="w-32">Date</TableHead>
+            <TableHead>Description</TableHead>
+            <TableHead className="w-28">Type</TableHead>
+            <TableHead className="w-56">Category</TableHead>
+            <TableHead className="w-36 pr-5 text-right">Amount</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((v) => (
+            <TableRow key={v.row.line} className={rowTone(v)}>
+              <TableCell className="pl-5 align-top">{tick(v, 'mt-0.5')}</TableCell>
+              <TableCell className="align-top whitespace-nowrap text-muted-foreground">{shortDate(v.row.date)}</TableCell>
+              <TableCell className="align-top whitespace-normal">
+                <div className="space-y-1.5">
+                  <p className="flex flex-wrap items-center gap-2 font-bold wrap-break-word">
+                    {v.row.description} {fixed(v)}
+                  </p>
+                  {maybeDuplicate(v)}
+                </div>
+              </TableCell>
+              {v.duplicate ? (
+                <TableCell colSpan={2} className="align-top">
+                  <Badge variant="secondary">Already in Monetra</Badge>
+                </TableCell>
+              ) : (
+                <>
+                  <TableCell className="align-top">{typeSwitch(v)}</TableCell>
+                  <TableCell className="py-1.5 align-top">
+                    <span className="flex items-center gap-2 text-xs">{categoryPick(v)}</span>
+                  </TableCell>
+                </>
+              )}
+              <TableCell className="pr-5 text-right align-top">{amount(v)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    )
+  }
+
+  return (
+    <ul className="divide-y divide-border/70">
+      {rows.map((v) => (
+        <li key={v.row.line} className={cn('flex items-start gap-3 px-5 py-3', rowTone(v))}>
+          {tick(v, 'mt-1')}
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-start justify-between gap-3">
+              <p className="min-w-0 text-sm font-bold wrap-break-word">{v.row.description}</p>
+              {amount(v)}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-muted-foreground">{shortDate(v.row.date)}</span>
+              {fixed(v)}
+              {v.duplicate ? (
+                <Badge variant="secondary">Already in Monetra</Badge>
+              ) : (
+                <>
+                  {typeSwitch(v)}
+                  {categoryPick(v)}
+                </>
+              )}
+            </div>
+            {maybeDuplicate(v)}
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Stat({ value, label, tone, children }: { value: number; label: string; tone?: 'good' | 'warning'; children?: ReactNode }) {
+  return (
+    <div className={cn('rounded-xl px-3 py-2.5', tone === 'good' ? 'bg-secondary' : tone === 'warning' ? 'bg-brand-orange/15' : 'bg-muted/60')}>
       <p className="text-xl font-extrabold">{value}</p>
       <p className="text-xs font-bold">{label}</p>
       {children && <p className="mt-0.5 text-xs text-muted-foreground">{children}</p>}
@@ -913,7 +1014,11 @@ function Reconciliation({ done, onAnother }: { done: Done; onAnother: () => void
         {done.unreadable > 0 && <Line label="Lines that couldn’t be read (not imported)" value={done.unreadable} />}
       </dl>
       <p className={cn('mt-3 flex items-start gap-2 text-sm', balances ? 'text-primary' : 'text-destructive')}>
-        {balances ? <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> : <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />}
+        {balances ? (
+          <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        ) : (
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        )}
         {balances
           ? `All ${done.found} transactions found are accounted for: ${done.imported} imported and ${leftOut} skipped.`
           : 'Some transactions aren’t accounted for. Import the same file again to add anything missing; duplicates are skipped.'}
@@ -932,7 +1037,21 @@ function Reconciliation({ done, onAnother }: { done: Done; onAnother: () => void
   )
 }
 
-function Line({ label, value, note, strong, indent, children }: { label: string; value: number; note?: string; strong?: boolean; indent?: boolean; children?: ReactNode }) {
+function Line({
+  label,
+  value,
+  note,
+  strong,
+  indent,
+  children,
+}: {
+  label: string
+  value: number
+  note?: string
+  strong?: boolean
+  indent?: boolean
+  children?: ReactNode
+}) {
   return (
     <div className={cn('flex items-start justify-between gap-4 py-2.5', indent && 'pl-4')}>
       <dt className={cn(strong ? 'font-bold' : 'text-muted-foreground')}>

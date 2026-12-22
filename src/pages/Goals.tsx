@@ -2,6 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { addMonths, startOfMonth } from 'date-fns'
 import { ArrowUpDown, LifeBuoy, Minus, Pencil, PiggyBank, Plus, Trash2, X } from 'lucide-react'
 import { ErrorAlert, FormMessage } from '../components/Feedback'
+import EmptyState from '../components/EmptyState'
+import FormSheet from '../components/FormSheet'
+import { Card } from '@/components/ui/card'
+import { useIsMobile } from '@/hooks/use-mobile'
 import GoalForm from '../components/GoalForm'
 import PageHeader from '../components/PageHeader'
 import SectionCard from '../components/SectionCard'
@@ -28,19 +32,28 @@ export default function Goals() {
   // phones: the new-goal form is folded away until asked for, unless there are no goals yet
   const newGoal = usePhoneForm('#add')
   const folds = loaded && goals.length > 0
+  // computers: the goals get the full width and New goal slides in from the right
+  const wide = !useIsMobile()
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Savings goals"
         description="Track what you’re saving towards and how much to put aside each month."
+        actions={
+          wide && (
+            <Button onClick={newGoal.show}>
+              <Plus /> New goal
+            </Button>
+          )
+        }
       />
       {error && <ErrorAlert message={error} />}
 
       {loaded && !hasEmergencyFund && <EmergencyFundSuggestion onCreate={add} />}
 
       {goals.length > 0 && (
-        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 xl:grid-cols-3">
           {goals.map((g) => (
             <GoalCard
               key={g.id}
@@ -54,26 +67,62 @@ export default function Goals() {
         </div>
       )}
 
-      {folds && !newGoal.open && (
-        <Button variant="outline" className="lg:hidden" onClick={newGoal.show}>
-          <Plus /> New goal
-        </Button>
+      {wide ? (
+        <>
+          {loaded && goals.length === 0 && (
+            <Card>
+              <EmptyState
+                title="No goals yet"
+                action={
+                  <Button onClick={newGoal.show}>
+                    <Plus /> Add your first goal
+                  </Button>
+                }
+              >
+                A goal shows how much to put aside each month to reach it by your date.
+              </EmptyState>
+            </Card>
+          )}
+          <FormSheet
+            id="add"
+            open={newGoal.open}
+            onClose={newGoal.hide}
+            title="New goal"
+            description="What you’re saving towards, how much, and by when."
+          >
+            <GoalForm
+              onSubmit={async (input) => {
+                const message = await add(input)
+                if (!message) newGoal.hide()
+                return message
+              }}
+            />
+          </FormSheet>
+        </>
+      ) : (
+        <>
+          {folds && !newGoal.open && (
+            <Button variant="outline" className="lg:hidden" onClick={newGoal.show}>
+              <Plus /> New goal
+            </Button>
+          )}
+          <div id="add" className={cn('scroll-mt-24', folds && !newGoal.open && 'hidden lg:block')}>
+            <SectionCard
+              title="New goal"
+              icon={Plus}
+              actions={
+                folds && (
+                  <Button variant="ghost" size="sm" className="lg:hidden" onClick={newGoal.hide}>
+                    <X /> Close
+                  </Button>
+                )
+              }
+            >
+              <GoalForm onSubmit={add} />
+            </SectionCard>
+          </div>
+        </>
       )}
-      <div id="add" className={cn('scroll-mt-24', folds && !newGoal.open && 'hidden lg:block')}>
-        <SectionCard
-          title="New goal"
-          icon={Plus}
-          actions={
-            folds && (
-              <Button variant="ghost" size="sm" className="lg:hidden" onClick={newGoal.hide}>
-                <X /> Close
-              </Button>
-            )
-          }
-        >
-          <GoalForm onSubmit={add} />
-        </SectionCard>
-      </div>
     </div>
   )
 }
@@ -177,7 +226,8 @@ function GoalCard({ goal, progressLocked, onUpdate, onContribute, onRemove }: Go
       setMessage({ ok: false, text: error })
     } else {
       setMessage(null)
-      const reached = direction === 1 && goal.target_amount > 0 && goal.current_amount < goal.target_amount && goal.current_amount + value >= goal.target_amount
+      const reached =
+        direction === 1 && goal.target_amount > 0 && goal.current_amount < goal.target_amount && goal.current_amount + value >= goal.target_amount
       if (reached) {
         celebrate()
         toast.success(`🎉 You reached “${goal.name}”!`, { description: `${formatRM(goal.target_amount)} saved. Well done.` })
@@ -252,13 +302,7 @@ function GoalCard({ goal, progressLocked, onUpdate, onContribute, onRemove }: Go
           />
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted-foreground">RM</span>
-            <MoneyInput
-              value={amount}
-              onChange={setAmount}
-              aria-label={`Amount for ${goal.name}`}
-              className="w-28"
-              autoFocus
-            />
+            <MoneyInput value={amount} onChange={setAmount} aria-label={`Amount for ${goal.name}`} className="w-28" autoFocus />
             <Button type="submit" disabled={busy}>
               {direction === 1 ? <Plus /> : <Minus />}
               {direction === 1 ? 'Add savings' : 'Withdraw'}
@@ -267,13 +311,17 @@ function GoalCard({ goal, progressLocked, onUpdate, onContribute, onRemove }: Go
               Cancel
             </Button>
           </div>
-          {direction === -1 && !message && (
-            <p className="text-xs text-muted-foreground">You can withdraw up to {formatRM(goal.current_amount)}.</p>
-          )}
+          {direction === -1 && !message && <p className="text-xs text-muted-foreground">You can withdraw up to {formatRM(goal.current_amount)}.</p>}
           {message && <FormMessage ok={message.ok}>{message.text}</FormMessage>}
         </form>
       ) : (
-        <Button variant="outline" className="mt-4" onClick={() => setMoving(true)} disabled={progressLocked} title={progressLocked ? 'Can’t be changed until linked transfers load' : undefined}>
+        <Button
+          variant="outline"
+          className="mt-4"
+          onClick={() => setMoving(true)}
+          disabled={progressLocked}
+          title={progressLocked ? 'Can’t be changed until linked transfers load' : undefined}
+        >
           <ArrowUpDown />
           Add or withdraw
         </Button>

@@ -4,6 +4,9 @@ import { Check, Copy, DatabaseZap, Pause, Pencil, Play, Plus, Repeat, Trash2 } f
 import CategoryIcon from '../components/CategoryIcon'
 import DetailsSheet, { DetailList, DetailRow } from '../components/DetailsSheet'
 import EmptyState from '../components/EmptyState'
+import FormSheet from '../components/FormSheet'
+import { usePhoneForm } from '../hooks/usePhoneForm'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { ErrorAlert, FormMessage } from '../components/Feedback'
 import Field from '../components/Field'
 import PageHeader from '../components/PageHeader'
@@ -41,6 +44,10 @@ export default function Recurring() {
   const { items, loaded, error, missingTable, add, update, remove, setActive } = useRecurring()
   const { active: activeAccounts, withDeleted: accountNames } = useAccounts()
   const { goals, withDeleted: goalNames } = useSavingsGoals()
+  // computers: the list gets the full width and the form slides in from the right (#add); phones
+  // keep the form above the list
+  const wide = !useIsMobile()
+  const newItem = usePhoneForm('#add')
 
   // transfers (to savings, card bills) aren't spending or income, but they do use up the money
   const kinds = kindsOf(categories)
@@ -56,16 +63,46 @@ export default function Recurring() {
       <PageHeader
         title="Recurring"
         description="Salary, rent and bills that repeat every month. Monetra adds them for you, or asks first."
+        actions={
+          wide &&
+          !missingTable && (
+            <Button onClick={newItem.show}>
+              <Plus /> New recurring item
+            </Button>
+          )
+        }
       />
       {error && <ErrorAlert message={error} />}
 
       {missingTable ? (
         <SetupNotice />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <SectionCard title="New recurring item" icon={Plus} className="lg:sticky lg:top-24">
-            <RecurringForm categories={categories} accounts={activeAccounts} goals={goals} rules={rules} onSubmit={add} />
-          </SectionCard>
+        <div className={cn('grid grid-cols-1 items-start gap-6', !wide && 'lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')}>
+          {wide ? (
+            <FormSheet
+              id="add"
+              open={newItem.open}
+              onClose={newItem.hide}
+              title="New recurring item"
+              description="Added every month on its day, or after you confirm."
+            >
+              <RecurringForm
+                categories={categories}
+                accounts={activeAccounts}
+                goals={goals}
+                rules={rules}
+                onSubmit={async (input) => {
+                  const message = await add(input)
+                  if (!message) newItem.hide()
+                  return message
+                }}
+              />
+            </FormSheet>
+          ) : (
+            <SectionCard title="New recurring item" icon={Plus} className="lg:sticky lg:top-24">
+              <RecurringForm categories={categories} accounts={activeAccounts} goals={goals} rules={rules} onSubmit={add} />
+            </SectionCard>
+          )}
 
           <div className="space-y-4">
             {items.some((i) => i.active) && (
@@ -93,7 +130,16 @@ export default function Recurring() {
                 </div>
               </div>
               {loaded && items.length === 0 ? (
-                <EmptyState title="Nothing recurring yet">
+                <EmptyState
+                  title="Nothing recurring yet"
+                  action={
+                    wide && (
+                      <Button onClick={newItem.show}>
+                        <Plus /> Add your first one
+                      </Button>
+                    )
+                  }
+                >
                   Add your salary, rent, Unifi or phone bill and it will be entered every month.
                 </EmptyState>
               ) : (
@@ -111,7 +157,10 @@ export default function Recurring() {
                       onToggle={async () => {
                         const error = await setActive(item, !item.active)
                         if (error) toast.error(`Couldn’t ${item.active ? 'pause' : 'resume'} ${item.description}`, { description: error })
-                        else toast.success(`${item.description} ${item.active ? 'paused' : 'resumed'}`, { description: item.active ? 'It won’t be added until you resume it.' : 'It will be added again from its next due date.' })
+                        else
+                          toast.success(`${item.description} ${item.active ? 'paused' : 'resumed'}`, {
+                            description: item.active ? 'It won’t be added until you resume it.' : 'It will be added again from its next due date.',
+                          })
                       }}
                     />
                   ))}
@@ -199,9 +248,7 @@ function RecurringForm({ categories, accounts = [], goals = [], rules, initial, 
       const addedNow = autoAdd && startThisMonth && thisMonthPassed
       setMessage(null)
       toast.success('Recurring item added', {
-        description: addedNow
-          ? `${description.trim()}, including this month’s entry on ${format(thisMonthDate, 'd MMM')}`
-          : description.trim(),
+        description: addedNow ? `${description.trim()}, including this month’s entry on ${format(thisMonthDate, 'd MMM')}` : description.trim(),
       })
       setDescription('')
       setAmount('')
@@ -394,9 +441,7 @@ function RecurringRow({ item, categories, accounts, goals, rules, onUpdate, onRe
         title={item.description}
         description={schedule}
       >
-        <p className={cn('mt-4 text-3xl font-extrabold tracking-tight', item.type === 'income' ? 'text-primary' : 'text-foreground')}>
-          {amount}
-        </p>
+        <p className={cn('mt-4 text-3xl font-extrabold tracking-tight', item.type === 'income' ? 'text-primary' : 'text-foreground')}>{amount}</p>
         <DetailList>
           <DetailRow label="Type">{item.type === 'income' ? 'Income' : 'Expense'}</DetailRow>
           <DetailRow label="Category">{category?.name ?? 'Uncategorized'}</DetailRow>

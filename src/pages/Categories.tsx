@@ -22,42 +22,69 @@ import SuggestedCategories from '../components/SuggestedCategories'
 import { useCategoryRules } from '../hooks/useCategoryRules'
 import { categoryHint } from '../lib/defaultCategories'
 import { usePhoneForm } from '../hooks/usePhoneForm'
+import { useIsMobile } from '@/hooks/use-mobile'
+import FormSheet from '../components/FormSheet'
 import { cn } from '@/lib/utils'
 
 export default function Categories() {
   const { categories, loaded, error, add, update, remove } = useCategories()
   const { rules } = useCategoryRules()
-  // phones: your categories first, the form folded away until asked for (computers show both)
+  // phones: your categories first, the form folded away until asked for
   const addForm = usePhoneForm('#add')
   const noCategories = loaded && categories.length === 0 // then the form is the next step, so it stays open
+  // computers: the form opens in a panel from the right (the page header button, or a link to #add)
+  const wide = !useIsMobile()
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Categories"
         description="Group your spending and income. Budgets and auto-categorize rules use these categories."
+        actions={
+          wide && (
+            <Button onClick={addForm.show}>
+              <Plus /> Add a category
+            </Button>
+          )
+        }
       />
       {error && <ErrorAlert message={error} />}
       {loaded && !error && <SuggestedCategories categories={categories} rules={rules} />}
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div id="add" className={cn('order-2 scroll-mt-24 lg:sticky lg:top-24 lg:order-1', !addForm.open && !noCategories && 'hidden lg:block')}>
-          <SectionCard
-            title="New category"
-            icon={Plus}
-            actions={
-              !noCategories && (
-                <Button variant="ghost" size="sm" className="lg:hidden" onClick={addForm.hide}>
-                  <X /> Close
-                </Button>
-              )
-            }
-          >
-            <AddCategoryForm categories={categories} onAdd={add} />
-          </SectionCard>
-        </div>
+      {wide && (
+        <FormSheet id="add" open={addForm.open} onClose={addForm.hide} title="New category" description="For your spending or your income.">
+          <AddCategoryForm
+            categories={categories}
+            onAdd={async (input) => {
+              const message = await add(input)
+              if (!message) addForm.hide()
+              return message
+            }}
+          />
+        </FormSheet>
+      )}
 
-        <div className="order-1 grid gap-6 lg:order-2">
+      {/* computers: expense and income side by side, full width */}
+      <div className={cn('grid grid-cols-1 items-start gap-6', wide ? 'lg:grid-cols-2' : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')}>
+        {!wide && (
+          <div id="add" className={cn('order-2 scroll-mt-24 lg:sticky lg:top-24 lg:order-1', !addForm.open && !noCategories && 'hidden lg:block')}>
+            <SectionCard
+              title="New category"
+              icon={Plus}
+              actions={
+                !noCategories && (
+                  <Button variant="ghost" size="sm" className="lg:hidden" onClick={addForm.hide}>
+                    <X /> Close
+                  </Button>
+                )
+              }
+            >
+              <AddCategoryForm categories={categories} onAdd={add} />
+            </SectionCard>
+          </div>
+        )}
+
+        <div className={wide ? 'contents' : 'order-1 grid gap-6 lg:order-2'}>
           {(['expense', 'income'] as const).map((type) => {
             const list = categories.filter((c) => c.type === type)
             return (
@@ -71,18 +98,12 @@ export default function Categories() {
               >
                 {loaded && list.length === 0 ? (
                   <EmptyState title={`No ${type} categories yet`} className="py-4">
-                    <span className="lg:hidden">Add one below.</span>
-                    <span className="hidden lg:inline">Add one with the form.</span>
+                    {wide ? 'Add one with the Add a category button.' : 'Add one below.'}
                   </EmptyState>
                 ) : (
                   <ul className="divide-y divide-border/70">
                     {list.map((c) => (
-                      <CategoryRow
-                        key={c.id}
-                        category={c}
-                        onSave={(input) => update(c.id, input)}
-                        onRemove={() => remove(c.id)}
-                      />
+                      <CategoryRow key={c.id} category={c} onSave={(input) => update(c.id, input)} onRemove={() => remove(c.id)} />
                     ))}
                   </ul>
                 )}
@@ -90,7 +111,7 @@ export default function Categories() {
             )
           })}
           {/* phones: open the form when you need it */}
-          {!noCategories && !addForm.open && (
+          {!wide && !noCategories && !addForm.open && (
             <div className="lg:hidden">
               <Button variant="outline" onClick={addForm.show}>
                 <Plus /> Add a category
@@ -221,14 +242,7 @@ function CategoryRow({ category, onSave, onRemove }: RowProps) {
         <form onSubmit={handleSave} className="space-y-3">
           <div className="flex items-center gap-3">
             <CategoryIcon category={{ ...category, name: name || category.name, color }} />
-            <Input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={40}
-              aria-label="Category name"
-              className="flex-1"
-            />
+            <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Category name" className="flex-1" />
           </div>
           <ColorPicker value={color} onChange={setColor} />
           <KindSelect type={category.type} value={kind} onChange={setKind} />
@@ -253,7 +267,11 @@ function CategoryRow({ category, onSave, onRemove }: RowProps) {
         <p className="flex items-center gap-2 text-sm font-bold">
           <span className="truncate">{category.name}</span>
           {badge && (
-            <Badge variant="outline" className="shrink-0" title={badge === 'Transfer' ? 'Not counted as spending or income' : 'Lowers spending instead of counting as income'}>
+            <Badge
+              variant="outline"
+              className="shrink-0"
+              title={badge === 'Transfer' ? 'Not counted as spending or income' : 'Lowers spending instead of counting as income'}
+            >
               {badge}
             </Badge>
           )}

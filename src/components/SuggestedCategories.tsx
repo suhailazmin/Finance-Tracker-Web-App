@@ -103,7 +103,7 @@ export default function SuggestedCategories({ categories, rules }: { categories:
           type="button"
           onClick={() => setOpen(true)}
           aria-expanded={false}
-          className="flex items-center gap-3 rounded-2xl px-4 py-3 text-left outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex items-center gap-3 rounded-xl px-4 py-3 text-left outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-orange/20 text-brand-orange-ink">
             <Sparkles className="size-[18px]" aria-hidden="true" />

@@ -142,3 +142,29 @@ test('a line imported before accounts were in the fingerprint is still recognise
   await expect(review).toContainText(/6\s*Ready to import/)
   await expect(review).toContainText(/0\s*Already in Monetra/)
 })
+
+test('on a computer, the rows to review are a table: tick all from its header, switch a row to income', async ({ page, db }, testInfo) => {
+  test.skip((testInfo.project.use.viewport?.width ?? 0) < 1024, 'computers only')
+  const before = db.tables.transactions.length
+  await page.goto('/import')
+  await page.locator('input[type=file]').setInputFiles(STATEMENT)
+  const table = page.getByRole('table')
+  await expect(table.getByRole('columnheader')).toHaveText(['', 'Date', 'Description', 'Type', 'Category', 'Amount'])
+  await expect(table.getByRole('row')).toHaveCount(7) // the header and six lines
+
+  // the header box unticks every row, then ticks them again
+  await table.getByRole('checkbox', { name: 'Untick all rows' }).click()
+  await expect(page.getByRole('button', { name: 'Import 0 transactions' })).toBeDisabled()
+  await table.getByRole('checkbox', { name: 'Tick all rows' }).click()
+  await expect(page.getByRole('button', { name: 'Import 6 transactions' })).toBeVisible()
+
+  // one row: switched to income, and left out
+  const petrol = table.getByRole('row', { name: /PETRONAS SETIA/ })
+  await petrol.getByRole('button', { name: /Expense ⇄/ }).click()
+  await expect(petrol.getByRole('button', { name: /Income ⇄/ })).toBeVisible()
+  await expect(petrol).toContainText('+RM')
+  await petrol.getByRole('checkbox', { name: 'Import PETRONAS SETIA' }).click()
+  await page.getByRole('button', { name: 'Import 5 transactions' }).click()
+  await expect(page.getByText('Imported 5 transactions')).toBeVisible()
+  expect(db.tables.transactions.slice(before).some((t) => t.description === 'PETRONAS SETIA')).toBe(false)
+})

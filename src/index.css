@@ -91,14 +91,16 @@
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --radius: 0.75rem;
-    --sidebar: #ffffff;
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    /* desktop sidebar (after shadcn-admin): a slightly deeper ivory frame around the page, with
+       the current page in sage */
+    --sidebar: #efebe0;
+    --sidebar-foreground: var(--brand-ink);
+    --sidebar-primary: var(--brand-forest);
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: var(--brand-sage);
+    --sidebar-accent-foreground: var(--brand-forest);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--ring);
 }
 
 /* Dark mode: the same palette stepped for a dark surface.
@@ -128,7 +130,14 @@
     --border: #2a3a32;
     --input: #34463d;
     --ring: #6cc59a;
-    --sidebar: #17221d;
+    --sidebar: #0a100d;
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: #1d3a2c;
+    --sidebar-accent-foreground: #a7e3c4;
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--ring);
 }
 
 @layer base {
@@ -213,14 +222,17 @@
 @media (prefers-reduced-motion: no-preference) {
   /* each section of a page rises in, one after another. "backwards" so no transform is left
      behind once it ends (a leftover transform would trap position: fixed children) */
-  .page-enter > * > * {
+  .page-enter > * > *,
+  .page-enter [data-slot="tabs-content"] > * {
     animation: rise 0.5s var(--ease-out-soft) backwards;
   }
-  .page-enter > * > :nth-child(2) { animation-delay: 50ms; }
-  .page-enter > * > :nth-child(3) { animation-delay: 100ms; }
-  .page-enter > * > :nth-child(4) { animation-delay: 150ms; }
-  .page-enter > * > :nth-child(5) { animation-delay: 200ms; }
-  .page-enter > * > :nth-child(n + 6) { animation-delay: 250ms; }
+  /* the tabs themselves don't rise, their sections do (also when you switch tab) */
+  .page-enter > * > [data-slot="tabs"] { animation: none; }
+  .page-enter > * > :nth-child(2), .page-enter [data-slot="tabs-content"] > :nth-child(2) { animation-delay: 50ms; }
+  .page-enter > * > :nth-child(3), .page-enter [data-slot="tabs-content"] > :nth-child(3) { animation-delay: 100ms; }
+  .page-enter > * > :nth-child(4), .page-enter [data-slot="tabs-content"] > :nth-child(4) { animation-delay: 150ms; }
+  .page-enter > * > :nth-child(5), .page-enter [data-slot="tabs-content"] > :nth-child(5) { animation-delay: 200ms; }
+  .page-enter > * > :nth-child(n + 6), .page-enter [data-slot="tabs-content"] > :nth-child(n + 6) { animation-delay: 250ms; }
 
   /* progress bars fill from empty, then slide when the amount changes */
   .bar-fill {
