@@ -289,16 +289,28 @@ export function buildRows(sheet: Sheet, mapping: Mapping): { rows: ParsedRow[]; 
 
 // Same date, amount, direction and description = same transaction. A counter keeps two
 // identical purchases on the same day (two teh tarik) as two rows instead of one.
-export async function withImportHashes<T extends ParsedRow>(rows: T[]): Promise<(T & { hash: string })[]> {
+//
+// Imported into an account, the account is part of the fingerprint too, so the same line on two
+// accounts' statements (RM 100 from an ATM on the same day) stays two transactions. legacyHash is
+// the fingerprint without the account, as every import saved it before, so a statement imported
+// back then is still recognised (see checkDuplicates). Without an account the two are the same.
+export async function withImportHashes<T extends ParsedRow>(
+  rows: T[],
+  accountId: string | null = null,
+): Promise<(T & { hash: string; legacyHash: string })[]> {
+  const sha256 = async (text: string) => {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+    return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('')
+  }
   const seen = new Map<string, number>()
   return Promise.all(
     rows.map(async (row) => {
       const base = `${row.date}|${row.amount.toFixed(2)}|${row.type}|${row.description.toLowerCase()}`
       const n = (seen.get(base) ?? 0) + 1
       seen.set(base, n)
-      const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${base}|${n}`))
-      const hash = [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('')
-      return { ...row, hash }
+      const legacyHash = await sha256(`${base}|${n}`)
+      const hash = accountId ? await sha256(`account:${accountId}|${base}|${n}`) : legacyHash
+      return { ...row, hash, legacyHash }
     })
   )
 }

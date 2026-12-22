@@ -19,7 +19,7 @@ import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/compon
 import { cn } from '@/lib/utils'
 import { useCategories } from '../hooks/useCategories'
 import { useCategoryRules } from '../hooks/useCategoryRules'
-import { useAccounts } from '../hooks/useAccounts'
+import { isMissingAccounts, useAccounts } from '../hooks/useAccounts'
 import { findRule } from '../lib/categorize'
 import { formatRM } from '../lib/format'
 import { checkDuplicates, isMissingBatchColumn, type DuplicateCheck, type Existing } from '../lib/importCheck'
@@ -360,32 +360,42 @@ function Review({ sheet, mapping, source, accountId, categories, rules, onDone }
   const [filter, setFilter] = useState('')
 
   // fingerprint each row, then compare with what's already in Monetra for those dates:
-  // the same line imported before, or the same date and amount added some other way
+  // the same line imported before, or the same date and amount added some other way. Both only
+  // count within the account being imported into (or with no account), see checkDuplicates.
   useEffect(() => {
     let ignore = false
     ;(async () => {
-      const withHashes = await withImportHashes(rows)
+      const withHashes = await withImportHashes(rows, accountId)
       const dates = withHashes.map((r) => r.date).sort()
       let existing: Existing[] = []
       if (dates.length) {
-        const { data, error } = await fetchAll<Existing>((first, last) =>
-          supabase
-            .from('transactions')
-            .select('date, amount, type, description, import_hash')
-            .gte('date', dates[0])
-            .lte('date', dates[dates.length - 1])
-            .order('id')
-            .range(first, last)
-        )
+        const load = (columns: string) =>
+          fetchAll<Existing>((first, last) =>
+            supabase
+              .from('transactions')
+              .select(columns)
+              .gte('date', dates[0])
+              .lte('date', dates[dates.length - 1])
+              .order('id')
+              .range(first, last)
+          )
+        let { data, error } = await load('date, amount, type, description, import_hash, account_id')
+        // a database without accounts yet: every transaction is in no account
+        if (isMissingAccounts(error)) ({ data, error } = await load('date, amount, type, description, import_hash'))
         if (error && !ignore) setCheckError(`Couldn’t check for duplicates. ${friendlyError(error)}`)
         existing = data.map((e) => ({ ...e, amount: Number(e.amount) }))
       }
-      if (!ignore) setChecked({ rows: withHashes, checks: checkDuplicates(withHashes, existing) })
+      // without an account, a line imported into any account counts as imported before (as it did
+      // before accounts were part of the fingerprint): work out its fingerprint in each of them
+      const others = accountId ? [] : [...new Set(existing.map((e) => e.account_id).filter((a): a is string => !!a))]
+      const perAccount = await Promise.all(others.map((a) => withImportHashes(rows, a)))
+      const checkable = withHashes.map((r, i) => ({ ...r, accountHashes: perAccount.map((p) => p[i].hash) }))
+      if (!ignore) setChecked({ rows: withHashes, checks: checkDuplicates(checkable, existing, accountId) })
     })()
     return () => {
       ignore = true
     }
-  }, [rows])
+  }, [rows, accountId])
 
   const categoryById = new Map(categories.map((c) => [c.id, c]))
 
