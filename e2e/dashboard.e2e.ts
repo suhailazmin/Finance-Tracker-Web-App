@@ -108,3 +108,31 @@ test('a change that rounds to 0.0% shows only its sentence, no chip', async ({ p
   await expect(tile('Income')).toContainText('RM 1.00 more than 1–11 Nov')
   await expect(tile('Income')).not.toContainText('%')
 })
+
+test('an expense added for a later date counts once in the forecast, not in the daily pace', async ({ page, db }) => {
+  const card = page.locator('#forecast')
+  const rm = (text: string) => Number(text.replace(/[^\d.]/g, ''))
+  const read = async () => ({
+    projected: rm(await card.locator('.text-3xl').innerText()),
+    spentSoFar: rm(await card.getByText(/^Spent so far/).innerText()),
+  })
+
+  await page.goto('/')
+  await expect(card).toBeVisible()
+  const before = await read()
+
+  // RM 300 for the 20th, added on the 11th
+  db.tables.transactions.push({
+    id: 'd-later', date: '2026-12-20', description: 'Car service', amount: 300, type: 'expense', category_id: 'c-others', source: 'manual',
+    import_hash: null, account_id: 'a-maybank', to_account_id: null, goal_id: null, created_at: '2026-12-11T09:00:00Z',
+  })
+  await page.reload()
+  await expect(card).toBeVisible()
+  const after = await read()
+
+  expect(after.projected).toBe(before.projected + 300) // once, not RM 300 plus RM 300 ÷ 11 days × 20 days left
+  expect(after.spentSoFar).toBe(before.spentSoFar) // it hasn't happened yet
+  await card.getByText('How this is worked out').click()
+  await expect(card).toContainText('Already added for later this month')
+  await expect(card).toContainText('Car service (20 Dec)')
+})

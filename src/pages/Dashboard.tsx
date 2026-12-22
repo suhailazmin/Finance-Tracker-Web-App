@@ -65,7 +65,14 @@ export default function Dashboard() {
   const current = isCurrentMonth(month, today)
   const { totals, previousThroughDay } = useMonthlyTotals(month, 6, current ? today.getDate() : undefined)
   const { budgets } = useBudgets(month)
-  const { goals } = useSavingsGoals()
+  // progressComplete is false when the transfers linked to goals didn't load: their progress is then
+  // only the hand-entered part, so it isn't shown or used as if it were the whole
+  const { goals, progressComplete } = useSavingsGoals()
+  const goalsSummary = progressComplete ? (
+    <GoalsSummary goals={goals} />
+  ) : (
+    <p className="text-sm text-muted-foreground">Couldn’t load the transfers linked to your goals, so their progress isn’t shown. Pull down to refresh.</p>
+  )
   const { items: recurring } = useRecurring()
   const accounts = useAccounts()
   const showForecast = current && !loading
@@ -155,9 +162,15 @@ export default function Dashboard() {
           />
           <StatTile
             label="In savings goals"
-            value={<CountUp value={goalsSaved} />}
+            value={progressComplete ? <CountUp value={goalsSaved} /> : '—'}
             icon={PiggyBank}
-            detail={goals.length ? `Across ${goals.length} goal${goals.length === 1 ? '' : 's'}` : 'No goals yet'}
+            detail={
+              !progressComplete
+                ? 'Couldn’t load linked transfers'
+                : goals.length
+                  ? `Across ${goals.length} goal${goals.length === 1 ? '' : 's'}`
+                  : 'No goals yet'
+            }
             to="/goals"
             className="hidden sm:block"
           />
@@ -181,7 +194,7 @@ export default function Dashboard() {
               recurring: countedRecurring,
               budgets,
               categories,
-              goals,
+              goals: progressComplete ? goals : [],
               due: dueToConfirm(recurring, today).map(({ item, due }) => ({ description: item.description, date: due.date })),
             })}
           />
@@ -258,7 +271,7 @@ export default function Dashboard() {
                 </Suspense>
               </SectionCard>
               <SectionCard title="Savings goals" description="Unfinished goals first" icon={PiggyBank} className="lg:col-span-5">
-                <GoalsSummary goals={goals} />
+                {goalsSummary}
               </SectionCard>
             </div>
             <SectionCard title="Daily spending" description={`How much you spent each day in ${format(month, 'MMMM')}`} icon={CalendarDays} tone="orange">
@@ -276,7 +289,7 @@ export default function Dashboard() {
             <BudgetSummary budgets={budgets} categories={categories} transactions={counted} pace={monthProgress(month)} />
           </SectionCard>
           <SectionCard title="Savings goals" description="Unfinished goals first" icon={PiggyBank}>
-            <GoalsSummary goals={goals} />
+            {goalsSummary}
           </SectionCard>
         </div>
       )}

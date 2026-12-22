@@ -1,19 +1,24 @@
-import { getDaysInMonth, isSameMonth, startOfMonth } from 'date-fns'
+import { format, getDaysInMonth, isSameMonth, startOfMonth } from 'date-fns'
 import { monthKey } from './recurring'
 import type { RecurringTransaction, Transaction } from './types'
 import { sumRM, toSen } from './money'
 
 // Month-end spending forecast:
 //   spent so far (after refunds)
+// + expenses already added for a later date this month (counted once, as they are)
 // + everyday spending rate × days left   (rate excludes recurring bills, so rent isn't "every day",
-//                                         and refunds, so money back once isn't repeated daily)
+//                                         and refunds, so money back once isn't repeated daily,
+//                                         and anything dated after today, which hasn't happened yet)
 // + recurring expenses not yet added this month
 // Only meaningful for the current month.
 
 export type Forecast = {
-  spent: number
-  everydaySpent: number // spent so far on everyday things (not recurring bills, before refunds)
-  recurringSpent: number // recurring bills already added this month
+  spent: number // everything recorded for the month, including expenses dated after today
+  spentToDate: number // what's been spent up to and including today
+  scheduled: number // expenses added for a later date this month: counted once, not in the daily rate
+  scheduledItems: { description: string; amount: number; date: string }[] // which ones, biggest first
+  everydaySpent: number // spent up to today on everyday things (not recurring bills, before refunds)
+  recurringSpent: number // recurring bills already added this month, up to today
   refunds: number // money back this month, taken off once (from forTotals: negative expenses)
   everydayRate: number // RM per day, excluding recurring bills
   everydayRest: number // expected everyday spending for the rest of the month
@@ -45,10 +50,20 @@ export function forecastMonth(
   const inScope = (catId: string | null) => categoryId === undefined || catId === categoryId
   const expenses = transactions.filter((t) => t.type === 'expense' && inScope(t.category_id))
   const spent = sumRM(expenses.map((t) => t.amount))
+  // dated after today: already known, but not spending that has happened, so not part of the pace
+  const todayKey = format(today, 'yyyy-MM-dd')
+  const later = expenses.filter((t) => t.date > todayKey && t.amount > 0)
+  const toDate = expenses.filter((t) => t.date <= todayKey)
+  const spentToDate = sumRM(toDate.map((t) => t.amount))
+  const scheduled = sumRM(later.map((t) => t.amount))
+  const scheduledItems = later
+    .map((t) => ({ description: t.description, amount: t.amount, date: t.date }))
+    .sort((a, b) => b.amount - a.amount)
   // refunds arrive as negative expenses: they lower what's spent, once
   const refunds = -sumRM(expenses.filter((t) => t.amount < 0).map((t) => t.amount))
-  const everyday = expenses.filter((t) => t.source !== 'recurring' && t.amount > 0)
+  const everyday = toDate.filter((t) => t.source !== 'recurring' && t.amount > 0)
   const everydaySpent = sumRM(everyday.map((t) => t.amount))
+  const recurringSpent = sumRM(toDate.filter((t) => t.source === 'recurring' && t.amount > 0).map((t) => t.amount))
 
   const daysElapsed = today.getDate()
   const daysLeft = getDaysInMonth(today) - daysElapsed
@@ -89,8 +104,11 @@ export function forecastMonth(
 
   return {
     spent,
+    spentToDate,
+    scheduled,
+    scheduledItems,
     everydaySpent,
-    recurringSpent: sumRM([spent, refunds, -everydaySpent]),
+    recurringSpent,
     refunds,
     everydayRate,
     everydayRest,

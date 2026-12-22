@@ -17,6 +17,11 @@ import type { Transaction, TransactionInput } from './types'
 //   * an entry deleted while waiting is deleted from the database too, in case it already arrived
 // The list is read again from storage before every change, so two open tabs can't overwrite
 // each other's entries, and it survives closing the app half-way through a sync.
+//
+// Only one tab syncs at a time (a Web Lock shared by every tab). Coming back online starts a sync
+// in every open tab; without the lock, one tab's older version of an entry could reach the
+// database after another tab's newer one, losing an edit or bringing back a deleted entry. One
+// tab sends an entry's versions one after another, so the newest always arrives last.
 
 const KEY = 'monetra:outbox'
 
@@ -209,6 +214,14 @@ async function flushOnce(): Promise<FlushResult> {
 let flushing: Promise<FlushResult> | null = null
 let again = false
 
+// Runs fn while holding the sync lock: other tabs wait their turn, then see what's still waiting.
+// Browsers without Web Locks (before Safari 15.4) sync as before, a tab at a time on its own.
+const SYNC_LOCK = 'monetra:outbox-sync'
+function oneTabAtATime<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  return locks ? locks.request(SYNC_LOCK, fn) : fn()
+}
+
 // Sends waiting entries. Stops at the first connection problem and tries again later. Asked
 // again while it's running, it goes round once more afterwards, so nothing changed meanwhile
 // is missed.
@@ -220,12 +233,14 @@ export function flushOutbox(): Promise<FlushResult> {
   flushing = (async () => {
     const total: FlushResult = { sent: 0, failed: 0 }
     try {
-      do {
-        again = false
-        const r = await flushOnce()
-        total.sent += r.sent
-        total.failed += r.failed
-      } while (again)
+      await oneTabAtATime(async () => {
+        do {
+          again = false
+          const r = await flushOnce()
+          total.sent += r.sent
+          total.failed += r.failed
+        } while (again)
+      })
     } finally {
       flushing = null
     }

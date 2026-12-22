@@ -9,6 +9,8 @@ import MoneyInput from './MoneyInput'
 
 type Props = {
   initial?: SavingsGoal
+  // the linked transfers didn't load, so the amount saved can't be changed (useSavingsGoals)
+  progressLocked?: boolean
   defaults?: Partial<SavingsGoalInput>
   onSubmit: (input: SavingsGoalInput) => Promise<string | undefined>
   onCancel?: () => void
@@ -22,7 +24,7 @@ const parseAmount = (text: string) => {
   return AMOUNT_PATTERN.test(clean) ? Number(clean) : null
 }
 
-export default function GoalForm({ initial, defaults, onSubmit, onCancel }: Props) {
+export default function GoalForm({ initial, defaults, progressLocked = false, onSubmit, onCancel }: Props) {
   const start = initial ?? defaults
   const [name, setName] = useState(start?.name ?? '')
   const [target, setTarget] = useState(start?.target_amount ? start.target_amount.toFixed(2) : '')
@@ -76,8 +78,8 @@ export default function GoalForm({ initial, defaults, onSubmit, onCancel }: Prop
         <Field label="Target (RM)">
           <MoneyInput value={target} onChange={setTarget} required />
         </Field>
-        <Field label="Already saved (RM)">
-          <MoneyInput value={saved} onChange={setSaved} />
+        <Field label="Already saved (RM)" hint={progressLocked ? 'Can’t be changed until linked transfers load' : undefined}>
+          <MoneyInput value={saved} onChange={setSaved} disabled={progressLocked} />
         </Field>
         <Field label="Target date" hint="Optional">
           <Input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />

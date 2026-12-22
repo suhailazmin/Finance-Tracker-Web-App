@@ -1,5 +1,7 @@
 // Importing a bank statement: review, import, the reconciliation, and no duplicates the second time.
 // Past imports keeps two statements from the same bank apart, and Remove takes out only one.
+// Duplicates are per account: the same line on two accounts' statements is two transactions.
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { test, expect } from './test'
 
@@ -89,4 +91,54 @@ test.describe('before the import-batch migration has run', () => {
     await expect(page.getByText('Removed the Other bank import')).toBeVisible()
     expect(db.tables.transactions).toHaveLength(before)
   })
+})
+
+test('the same statement in two accounts is two sets of transactions; the same account again is skipped', async ({ page, db }) => {
+  const before = db.tables.transactions.length
+  const review = page.locator('[data-slot=card]', { has: page.getByRole('heading', { name: '3. Review and import' }) })
+  const choose = async (account: string) => {
+    await page.goto('/import')
+    await page.getByLabel('Add to account').selectOption({ label: account })
+    await page.locator('input[type=file]').setInputFiles(STATEMENT)
+  }
+
+  await choose('Maybank')
+  await page.getByRole('button', { name: 'Import 6 transactions' }).click()
+  await expect(page.getByText('Imported 6 transactions')).toBeVisible()
+
+  // another account's statement with the same six lines: all new
+  await choose('Touch ’n Go')
+  await expect(review).toContainText(/6\s*Ready to import/)
+  await expect(review).toContainText(/0\s*Already in Monetra/)
+  await page.getByRole('button', { name: 'Import 6 transactions' }).click()
+  await expect(page.getByText('Imported 6 transactions')).toBeVisible()
+  expect(db.tables.transactions.slice(before).filter((t) => t.account_id === 'a-tng')).toHaveLength(6)
+
+  // the first account again: already there
+  await choose('Maybank')
+  await expect(review).toContainText(/0\s*Ready to import/)
+  await expect(review).toContainText(/6\s*Already in Monetra/)
+  expect(db.tables.transactions).toHaveLength(before + 12)
+})
+
+test('a line imported before accounts were in the fingerprint is still recognised in its account', async ({ page, db }) => {
+  // PETRONAS SETIA, saved into Maybank with the fingerprint every import used before
+  const legacy = createHash('sha256').update('2026-12-09|80.00|expense|petronas setia|1').digest('hex')
+  db.tables.transactions.push({
+    id: 'old-import', date: '2026-12-09', description: 'PETRONAS SETIA', amount: 80, type: 'expense', category_id: 'c-petrol', source: 'generic',
+    import_hash: legacy, account_id: 'a-maybank', to_account_id: null, goal_id: null, created_at: '2026-12-10T09:00:00Z',
+  })
+  const review = page.locator('[data-slot=card]', { has: page.getByRole('heading', { name: '3. Review and import' }) })
+
+  await page.goto('/import')
+  await page.getByLabel('Add to account').selectOption({ label: 'Maybank' })
+  await page.locator('input[type=file]').setInputFiles(STATEMENT)
+  await expect(review).toContainText(/5\s*Ready to import/)
+  await expect(review).toContainText(/1\s*Already in Monetra/)
+
+  // into another account it's a purchase of its own
+  await page.getByLabel('Add to account').selectOption({ label: 'Touch ’n Go' })
+  await page.locator('input[type=file]').setInputFiles(STATEMENT)
+  await expect(review).toContainText(/6\s*Ready to import/)
+  await expect(review).toContainText(/0\s*Already in Monetra/)
 })
