@@ -37,6 +37,10 @@ Everything Monetra does, in detail. The [README](../README.md) has the short ver
 
 - **Bill and budget reminders**: turn them on under Account and get a phone notification in the morning when a bill is due tomorrow, or a budget is 90% used up (and again if it goes over). Budgets are counted as on the Budgets page, so transfers and goal savings never set one off. Needs a one-time setup, see [Bill reminders](reminders.md)
 
+## On a computer
+- **Sidebar**: pages in three groups (Overview, Money, Setup), with you and your account at the bottom. Fold it down to icons with the button at the top, the edge of the sidebar, or Ctrl+B (⌘B on a Mac). It stays folded until you open it again
+- **Search**: press Ctrl+K (⌘K on a Mac), or tap the search icon on a phone, to jump to any page or add a transaction, hide amounts or change the theme
+
 ## Comfort and privacy
 - **Dark mode**: Light, Dark or System (follows your phone)
 - **Plain-language help**: a **?** next to terms like Total balance, Kept from income, Month-end forecast and Your priorities explains them
