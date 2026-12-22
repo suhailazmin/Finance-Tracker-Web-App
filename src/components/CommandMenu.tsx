@@ -1,11 +1,18 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, LogOut, Monitor, Moon, Plus, Search, Sun } from 'lucide-react'
+import { ArrowLeftRight, Eye, EyeOff, Landmark, LogOut, Monitor, Moon, PiggyBank, Plus, Repeat, Search, Sun } from 'lucide-react'
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { cn } from '@/lib/utils'
 import { accountLink, navGroups } from '../lib/nav'
 import { setThemePref } from '../lib/theme'
 import { setAmountsHidden, useAmountsHidden } from '../lib/privacy'
+
+const newThings = [
+  { to: '/accounts#add', label: 'Add an account', icon: Landmark },
+  { to: '/accounts#move', label: 'Move money', icon: ArrowLeftRight },
+  { to: '/goals#add', label: 'New goal', icon: PiggyBank },
+  { to: '/recurring#add', label: 'New recurring item', icon: Repeat },
+]
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -49,6 +56,12 @@ export default function CommandMenu({
             <CommandItem onSelect={run(() => navigate('/transactions#add'))}>
               <Plus /> Add transaction
             </CommandItem>
+            {/* each opens that page's form (a panel on a computer, the form in the page on a phone) */}
+            {newThings.map(({ to, label, icon: Icon }) => (
+              <CommandItem key={to} onSelect={run(() => navigate(to))}>
+                <Icon /> {label}
+              </CommandItem>
+            ))}
             <CommandItem onSelect={run(() => setAmountsHidden(!hidden))}>
               {hidden ? <Eye /> : <EyeOff />} {hidden ? 'Show amounts' : 'Hide amounts'}
             </CommandItem>
