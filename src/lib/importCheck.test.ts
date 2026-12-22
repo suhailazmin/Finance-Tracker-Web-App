@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkDuplicates, groupImports, type Existing, type ImportedRow } from './importCheck'
-import { buildRows, guessMapping, readCsv } from './importCsv'
+import { buildRows, guessMapping, readCsv, withImportHashes } from './importCsv'
 
 const row = (line: number, hash: string, date = '2026-11-05', amount = 15.3, type: 'expense' | 'income' = 'expense') => ({ line, hash, date, amount, type })
 const existing = (over: Partial<Existing>): Existing => ({ date: '2026-11-05', amount: 15.3, type: 'expense', description: 'Grab ride', import_hash: null, ...over })
@@ -36,6 +36,61 @@ describe('checkDuplicates', () => {
     const checks = checkDuplicates([row(2, 'h1'), row(3, 'h2')], [existing({ import_hash: 'h1' })])
     expect(checks.get(2)).toEqual({ kind: 'exact' })
     expect(checks.has(3)).toBe(false)
+  })
+})
+
+describe('duplicates are per account', () => {
+  // a line as the parser gives it, fingerprinted for an account (or none)
+  const line = { line: 2, date: '2026-11-05', description: 'ATM WITHDRAWAL', amount: 100, type: 'expense' as const }
+  const sha256 = async (text: string) =>
+    [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('')
+  const atm = (over: Partial<Existing>) => existing({ date: '2026-11-05', amount: 100, description: 'ATM WITHDRAWAL', ...over })
+
+  it('keeps the fingerprint without an account exactly as before', async () => {
+    const [r] = await withImportHashes([line])
+    expect(r.hash).toBe(await sha256('2026-11-05|100.00|expense|atm withdrawal|1'))
+    expect(r.legacyHash).toBe(r.hash)
+  })
+
+  it('gives the same line a different fingerprint in each account', async () => {
+    const [a] = await withImportHashes([line], 'acc-a')
+    const [b] = await withImportHashes([line], 'acc-b')
+    expect(a.hash).not.toBe(b.hash)
+    expect(a.legacyHash).toBe(b.legacyHash)
+  })
+
+  it('imports the same line from another account’s statement as new', async () => {
+    const [b] = await withImportHashes([line], 'acc-b')
+    const [inA] = await withImportHashes([line], 'acc-a')
+    // in account A already, with today's fingerprint or the one saved before accounts counted
+    for (const hash of [inA.hash, inA.legacyHash]) {
+      expect(checkDuplicates([b], [atm({ import_hash: hash, account_id: 'acc-a' })], 'acc-b').size).toBe(0)
+    }
+  })
+
+  it('still recognises a statement imported before accounts were in the fingerprint', async () => {
+    const [r] = await withImportHashes([line], 'acc-a')
+    // saved back then into this account, or into no account
+    expect(checkDuplicates([r], [atm({ import_hash: r.legacyHash, account_id: 'acc-a' })], 'acc-a').get(2)).toEqual({ kind: 'exact' })
+    expect(checkDuplicates([r], [atm({ import_hash: r.legacyHash, account_id: null })], 'acc-a').get(2)).toEqual({ kind: 'exact' })
+  })
+
+  it('only flags a possible duplicate in the same account, or one with no account', async () => {
+    const [r] = await withImportHashes([line], 'acc-a')
+    const typedInB = atm({ account_id: 'acc-b' })
+    const typedNoAccount = atm({ account_id: null })
+    expect(checkDuplicates([r], [typedInB], 'acc-a').size).toBe(0)
+    expect(checkDuplicates([r], [typedNoAccount], 'acc-a').get(2)).toEqual({ kind: 'possible', match: typedNoAccount })
+    // importing without an account: any account's transaction may be the same one, as before
+    const [none] = await withImportHashes([line])
+    expect(checkDuplicates([none], [typedInB]).get(2)).toEqual({ kind: 'possible', match: typedInB })
+  })
+
+  it('without an account, finds a line imported into any account', async () => {
+    const [inA] = await withImportHashes([line], 'acc-a')
+    const [none] = await withImportHashes([line])
+    const saved = atm({ import_hash: inA.hash, account_id: 'acc-a' })
+    expect(checkDuplicates([{ ...none, accountHashes: [inA.hash] }], [saved]).get(2)).toEqual({ kind: 'exact' })
   })
 })
 

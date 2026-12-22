@@ -4,31 +4,61 @@ import type { TransactionType } from './types'
 // Checks for the import review, and grouping past imports into a history. No network here, so
 // it can be tested.
 
-// A transaction already in Monetra, as the duplicate check needs it
-export type Existing = { date: string; amount: number; type: TransactionType; description: string; import_hash: string | null }
+// A transaction already in Monetra, as the duplicate check needs it. account_id is left out
+// on a database without accounts.
+export type Existing = {
+  date: string
+  amount: number
+  type: TransactionType
+  description: string
+  import_hash: string | null
+  account_id?: string | null
+}
 
 export type DuplicateCheck =
   | { kind: 'exact' } // this exact line was imported before
   | { kind: 'possible'; match: Existing } // same date, amount and direction already recorded some other way
 
-type Checkable = { line: number; hash: string; date: string; amount: number; type: TransactionType }
+// legacyHash: the fingerprint without the account (withImportHashes); the same as hash when no
+// account was chosen. accountHashes: when importing without an account, the line's fingerprint in
+// each account that has transactions on these dates, so a line imported into one is still found.
+type Checkable = { line: number; hash: string; legacyHash?: string; accountHashes?: string[]; date: string; amount: number; type: TransactionType }
 
 // For each row: imported before, maybe already added another way (typed in, another bank's file), or new.
 // Each existing transaction can explain only one row, so two identical purchases on one day still
 // leave the second one as new.
-export function checkDuplicates(rows: Checkable[], existing: Existing[]): Map<number, DuplicateCheck> {
+//
+// accountId is the account being imported into. Only transactions in that account, or in no
+// account (typed in without one, or imported before accounts), can be the same transaction; the
+// same line in another account's statement is a purchase of its own. Without an account, any match
+// counts, as before.
+export function checkDuplicates(rows: Checkable[], existing: Existing[], accountId: string | null = null): Map<number, DuplicateCheck> {
   const result = new Map<number, DuplicateCheck>()
-  const hashes = new Set(existing.map((e) => e.import_hash).filter(Boolean))
+  const couldBeSame = (e: Existing) => !accountId || !e.account_id || e.account_id === accountId
+  const byHash = new Map<string, Existing[]>()
+  for (const e of existing) if (e.import_hash) byHash.set(e.import_hash, [...(byHash.get(e.import_hash) ?? []), e])
+  // imported before: the same fingerprint (which includes the account), or the fingerprint saved
+  // before accounts were part of it, on a transaction in this account or none
+  const importedBefore = (row: Checkable) =>
+    byHash.has(row.hash) ||
+    (!!row.legacyHash && row.legacyHash !== row.hash && (byHash.get(row.legacyHash) ?? []).some(couldBeSame)) ||
+    (!accountId && (row.accountHashes ?? []).some((h) => byHash.has(h)))
+  const exactHashes = new Set<string>()
+  for (const row of rows) {
+    exactHashes.add(row.hash)
+    if (row.legacyHash) exactHashes.add(row.legacyHash)
+    if (!accountId) for (const h of row.accountHashes ?? []) exactHashes.add(h)
+  }
   const key = (date: string, amount: number, type: string) => `${date}|${amount.toFixed(2)}|${type}`
-  const rowHashes = new Set(rows.map((r) => r.hash))
   const unclaimed = new Map<string, Existing[]>()
   for (const e of existing) {
-    if (e.import_hash && rowHashes.has(e.import_hash)) continue // that's an exact duplicate, not a candidate
+    if (!couldBeSame(e)) continue // another account's transaction: not this one
+    if (e.import_hash && exactHashes.has(e.import_hash)) continue // that's an exact duplicate, not a candidate
     const k = key(e.date, e.amount, e.type)
     unclaimed.set(k, [...(unclaimed.get(k) ?? []), e])
   }
   for (const row of rows) {
-    if (hashes.has(row.hash)) {
+    if (importedBefore(row)) {
       result.set(row.line, { kind: 'exact' })
       continue
     }
