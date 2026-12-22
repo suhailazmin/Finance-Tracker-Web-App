@@ -13,6 +13,8 @@ import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/compon
 import { useCategories } from '../hooks/useCategories'
 import { useCategoryRules } from '../hooks/useCategoryRules'
 import { usePhoneForm } from '../hooks/usePhoneForm'
+import { useIsMobile } from '@/hooks/use-mobile'
+import FormSheet from '../components/FormSheet'
 import { cn } from '@/lib/utils'
 import { findRule, normalizeKeyword } from '../lib/categorize'
 import { supabase } from '../lib/supabase'
@@ -29,8 +31,9 @@ export default function Rules() {
   const { rules, error, add, remove } = useCategoryRules()
   const categoryById = new Map(categories.map((c) => [c.id, c]))
   // phones: the add form is folded away until asked for, and your rules come before "Try it".
-  // Computers keep the form and the two tools side by side, with your rules below.
+  // Computers open the form in a panel from the right, with the two tools side by side and your rules below.
   const addRule = usePhoneForm('#add')
+  const wide = !useIsMobile()
 
   return (
     <div className="space-y-6">
@@ -38,52 +41,98 @@ export default function Rules() {
         title="Auto-categorize"
         description={
           <>
-            When a description contains a keyword, its category is picked for you. Keywords match whole words (so DIGI
-            doesn’t match “Digital”) and ignore upper/lower case.
+            When a description contains a keyword, its category is picked for you. Keywords match whole words (so DIGI doesn’t match “Digital”) and
+            ignore upper/lower case.
           </>
+        }
+        actions={
+          wide && (
+            <Button onClick={addRule.show}>
+              <Plus /> Add a rule
+            </Button>
+          )
         }
       />
       {error && <ErrorAlert message={error} />}
 
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
-        {!addRule.open && (
-          <Button variant="outline" className="order-1 self-start lg:hidden" onClick={addRule.show}>
-            <Plus /> Add a rule
-          </Button>
-        )}
-        <div id="add" className={cn('order-2 scroll-mt-24 lg:order-none', !addRule.open && 'hidden lg:block')}>
-          <SectionCard
+      {wide ? (
+        <>
+          <FormSheet
+            id="add"
+            open={addRule.open}
+            onClose={addRule.hide}
             title="Add a rule"
-            icon={Plus}
-            actions={
-              <Button variant="ghost" size="sm" className="lg:hidden" onClick={addRule.hide}>
-                <X /> Close
-              </Button>
-            }
+            description="Descriptions with this keyword get its category."
           >
-            <AddRuleForm rules={rules} categories={categories} onAdd={add} />
+            <AddRuleForm
+              rules={rules}
+              categories={categories}
+              onAdd={async (...args) => {
+                const message = await add(...args)
+                if (!message) addRule.hide()
+                return message
+              }}
+            />
+          </FormSheet>
+          <div className="grid grid-cols-2 items-start gap-6">
+            <SectionCard title="Try it" description="See which rule a description would match" icon={FlaskConical} tone="orange">
+              <RuleTester rules={rules} categoryById={categoryById} />
+            </SectionCard>
+            <SectionCard title="Categorize past transactions" icon={History} tone="orange">
+              <ApplyToPast rules={rules} categoryById={categoryById} />
+            </SectionCard>
+          </div>
+          <SectionCard title="Your rules" icon={ListChecks} actions={<Badge variant="secondary">{rules.length}</Badge>}>
+            <RuleList rules={rules} categories={categories} onRemove={remove} />
+          </SectionCard>
+        </>
+      ) : (
+        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
+          {!addRule.open && (
+            <Button variant="outline" className="order-1 self-start lg:hidden" onClick={addRule.show}>
+              <Plus /> Add a rule
+            </Button>
+          )}
+          <div id="add" className={cn('order-2 scroll-mt-24 lg:order-none', !addRule.open && 'hidden lg:block')}>
+            <SectionCard
+              title="Add a rule"
+              icon={Plus}
+              actions={
+                <Button variant="ghost" size="sm" className="lg:hidden" onClick={addRule.hide}>
+                  <X /> Close
+                </Button>
+              }
+            >
+              <AddRuleForm rules={rules} categories={categories} onAdd={add} />
+            </SectionCard>
+          </div>
+
+          {/* on phones these two join the column above (3rd and 5th); on computers they stack on the right */}
+          <div className="contents lg:grid lg:gap-6">
+            <SectionCard
+              title="Try it"
+              description="See which rule a description would match"
+              icon={FlaskConical}
+              tone="orange"
+              className="order-5 lg:order-none"
+            >
+              <RuleTester rules={rules} categoryById={categoryById} />
+            </SectionCard>
+            <SectionCard title="Categorize past transactions" icon={History} tone="orange" className="order-3 lg:order-none">
+              <ApplyToPast rules={rules} categoryById={categoryById} />
+            </SectionCard>
+          </div>
+
+          <SectionCard
+            title="Your rules"
+            icon={ListChecks}
+            actions={<Badge variant="secondary">{rules.length}</Badge>}
+            className="order-4 lg:order-none lg:col-span-2"
+          >
+            <RuleList rules={rules} categories={categories} onRemove={remove} />
           </SectionCard>
         </div>
-
-        {/* on phones these two join the column above (3rd and 5th); on computers they stack on the right */}
-        <div className="contents lg:grid lg:gap-6">
-          <SectionCard title="Try it" description="See which rule a description would match" icon={FlaskConical} tone="orange" className="order-5 lg:order-none">
-            <RuleTester rules={rules} categoryById={categoryById} />
-          </SectionCard>
-          <SectionCard title="Categorize past transactions" icon={History} tone="orange" className="order-3 lg:order-none">
-            <ApplyToPast rules={rules} categoryById={categoryById} />
-          </SectionCard>
-        </div>
-
-        <SectionCard
-          title="Your rules"
-          icon={ListChecks}
-          actions={<Badge variant="secondary">{rules.length}</Badge>}
-          className="order-4 lg:order-none lg:col-span-2"
-        >
-          <RuleList rules={rules} categories={categories} onRemove={remove} />
-        </SectionCard>
-      </div>
+      )}
     </div>
   )
 }
@@ -157,13 +206,7 @@ function AddRuleForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Keyword">
-          <Input
-            placeholder="e.g. NASI KANDAR"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            maxLength={50}
-            required
-          />
+          <Input placeholder="e.g. NASI KANDAR" value={keyword} onChange={(e) => setKeyword(e.target.value)} maxLength={50} required />
         </Field>
         <Field label="Category">
           <NativeSelect className="w-full" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} required>
@@ -244,7 +287,10 @@ function ApplyToPast({ rules, categoryById }: { rules: CategoryRule[]; categoryB
     for (const [categoryId, ids] of idsByCategory) {
       // the ids go in the address, so send them 200 at a time to keep it a safe length
       for (let i = 0; i < ids.length; i += 200) {
-        const result = await supabase.from('transactions').update({ category_id: categoryId }).in('id', ids.slice(i, i + 200))
+        const result = await supabase
+          .from('transactions')
+          .update({ category_id: categoryId })
+          .in('id', ids.slice(i, i + 200))
         if (result.error) error = friendlyError(result.error)
       }
     }
@@ -260,8 +306,8 @@ function ApplyToPast({ rules, categoryById }: { rules: CategoryRule[]; categoryB
   return (
     <div className="space-y-3 text-sm">
       <p className="text-muted-foreground">
-        {rows.length} uncategorized transaction{rows.length === 1 ? '' : 's'}, of which{' '}
-        <strong className="text-foreground">{matches.length}</strong> match a rule.
+        {rows.length} uncategorized transaction{rows.length === 1 ? '' : 's'}, of which <strong className="text-foreground">{matches.length}</strong>{' '}
+        match a rule.
       </p>
       {matches.length > 0 && (
         <ConfirmDialog
@@ -287,9 +333,7 @@ function RuleList({
   categories: Category[]
   onRemove: (id: string, detail?: string) => Promise<string | undefined>
 }) {
-  const groups = categories
-    .map((c) => ({ category: c, rules: rules.filter((r) => r.category_id === c.id) }))
-    .filter((g) => g.rules.length > 0)
+  const groups = categories.map((c) => ({ category: c, rules: rules.filter((r) => r.category_id === c.id) })).filter((g) => g.rules.length > 0)
 
   if (groups.length === 0) return <p className="text-sm text-muted-foreground">No rules yet.</p>
 

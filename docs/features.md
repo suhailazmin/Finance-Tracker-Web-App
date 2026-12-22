@@ -40,7 +40,9 @@ Everything Monetra does, in detail. The [README](../README.md) has the short ver
 ## On a computer
 - **Sidebar**: pages in three groups (Overview, Money, Setup), with you and your account at the bottom. Fold it down to icons with the button at the top, the edge of the sidebar, or Ctrl+B (⌘B on a Mac). It stays folded until you open it again
 - **Search**: press Ctrl+K (⌘K on a Mac), or tap the search icon on a phone, to jump to any page or add a transaction, an account, a goal or a recurring item, move money, hide amounts or change the theme
-- **Forms in a panel**: on Transactions, Accounts, Savings goals and Recurring, the button at the top (Add transaction, Add an account, Move money, New goal, New recurring item) opens the form in a panel from the right, so the list gets the full width
+- **Forms in a panel**: on Transactions, Accounts, Savings goals, Recurring, Categories and Auto-categorize, the button at the top (Add transaction, Add an account, Move money, New goal, New recurring item, Add a category, Add a rule) opens the form in a panel from the right, so the list gets the full width
+- **Importing**: the rows to review are a table, with a box in its header to tick or untick them all
+- **Account**: a menu on the left (Sign-in, Reminders, Appearance, Your data) shows one part at a time; a link like /account?section=reminders opens that part
 
 ## Comfort and privacy
 - **Dark mode**: Light, Dark or System (follows your phone)

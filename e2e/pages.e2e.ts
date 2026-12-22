@@ -1,4 +1,4 @@
-// Every page opens with its heading and without errors, signed in or not.
+// Every page opens with its heading, without errors and no wider than the screen, signed in or not.
 import { test, expect } from './test'
 
 const pages = [
@@ -18,6 +18,9 @@ for (const [path, title] of pages) {
   test(`${title} opens`, async ({ page }) => {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible()
+    // nothing sticks out past the edge of the screen (the page would scroll sideways)
+    const width = page.viewportSize()?.width ?? 0
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   })
 }
 
