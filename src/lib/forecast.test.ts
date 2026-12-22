@@ -78,3 +78,30 @@ describe('forecastMonth: one big purchase', () => {
     expect(forecastMonth([tx(1200, { source: 'recurring' }), tx(30), tx(20)], [], today).oneOff).toBeNull()
   })
 })
+
+describe('forecastMonth: expenses dated after today', () => {
+  // the example from the review: on the 10th of a 30-day month, RM 300 already added for the 20th
+  const later = tx(300, { date: '2026-11-20', description: 'Car service' })
+
+  it('counts them once, not as a daily habit', () => {
+    const f = forecastMonth([tx(100), later], [], today)
+    expect(f.everydaySpent).toBe(100)
+    expect(f.everydayRate).toBe(10) // RM 100 over 10 days, not RM 400
+    expect(f.everydayRest).toBe(200)
+    expect(f.scheduled).toBe(300)
+    // RM 100 spent + RM 300 planned + RM 10 a day for 20 days; it was RM 1,200 when RM 300 joined the pace
+    expect(f.projected).toBe(600)
+  })
+
+  it('keeps them apart from what has been spent so far', () => {
+    const f = forecastMonth([tx(100), later, tx(50, { date: '2026-11-10' })], [], today)
+    expect(f.spentToDate).toBe(150) // today counts as so far
+    expect(f.spent).toBe(450) // the month's total still includes it, like the Expenses tile
+    expect(f.scheduledItems).toEqual([{ description: 'Car service', amount: 300, date: '2026-11-20' }])
+  })
+
+  it('does not call a later payment a one-off pushing the pace up', () => {
+    const f = forecastMonth([tx(20), tx(25), tx(30), tx(2000, { date: '2026-11-28', description: 'Flight' })], [], today)
+    expect(f.oneOff).toBeNull()
+  })
+})

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { endOfMonth, format } from 'date-fns'
+import { endOfMonth, format, parseISO } from 'date-fns'
 import { CircleHelp, Info, Telescope, TrendingDown, TrendingUp, TriangleAlert, Wallet } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import InfoTip from './InfoTip'
@@ -22,9 +22,10 @@ type Props = {
 // people make decisions with it: which days were used and what can throw it off (too few days, one
 // big purchase) are shown; the workings (everyday spending vs recurring bills) are one tap away.
 export default function ForecastCard({ forecast, month, income, previousExpenses, previousName, className }: Props) {
-  const { spent, projected, everydaySpent, recurringSpent, refunds, everydayRate, everydayRest, upcomingRecurring, upcoming, daysElapsed, daysLeft, early, oneOff } =
+  const { spentToDate, scheduled, scheduledItems, projected, everydaySpent, recurringSpent, refunds, everydayRate, everydayRest, upcomingRecurring, upcoming, daysElapsed, daysLeft, early, oneOff } =
     forecast
-  const stillToCome = everydayRest + upcomingRecurring
+  // everyday spending for the days left, bills still to come, and anything already added for a later date
+  const stillToCome = Math.max(0, projected - spentToDate)
   const scale = Math.max(projected, income, 1)
   const overIncome = income > 0 && projected > income
   const diff = previousExpenses ? projected - previousExpenses : null
@@ -32,6 +33,8 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
   const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`
   const names = upcoming.map((u) => u.description)
   const upcomingNames = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')
+  const later = scheduledItems.map((t) => `${t.description} (${format(parseISO(t.date), 'd MMM')})`)
+  const scheduledNames = later.length > 3 ? `${later.slice(0, 3).join(', ')} and ${later.length - 3} more` : later.join(', ')
 
   return (
     <SectionCard
@@ -41,7 +44,15 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
           Month-end forecast <InfoTip term="forecast" className="-my-1" />
         </>
       }
-      description={`Based on what you recorded from 1–${daysElapsed} ${monthShort}${upcoming.length ? ' and recurring payments still to come' : ''}`}
+      description={`Based on what you recorded from 1–${daysElapsed} ${monthShort}${
+        upcoming.length && scheduled > 0
+          ? ', recurring payments still to come and payments added for later'
+          : upcoming.length
+            ? ' and recurring payments still to come'
+            : scheduled > 0
+              ? ' and payments added for later'
+              : ''
+      }`}
       icon={Telescope}
       tone="orange"
       className={className}
@@ -96,9 +107,9 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
         <div
           className="relative flex h-3 overflow-hidden rounded-full bg-muted"
           role="img"
-          aria-label={`Spent ${formatRM(spent)} so far, about ${formatRM(stillToCome)} more expected${income > 0 ? `, income ${formatRM(income)}` : ''}`}
+          aria-label={`Spent ${formatRM(spentToDate)} so far, about ${formatRM(stillToCome)} more expected${income > 0 ? `, income ${formatRM(income)}` : ''}`}
         >
-          <div className="bar-fill h-full" style={{ width: `${(spent / scale) * 100}%`, backgroundColor: chartColors.expenses }} />
+          <div className="bar-fill h-full" style={{ width: `${(Math.max(0, spentToDate) / scale) * 100}%`, backgroundColor: chartColors.expenses }} />
           <div
             className="bar-fill h-full border-l-2 border-card"
             style={{ width: `${(stillToCome / scale) * 100}%`, backgroundColor: `color-mix(in srgb, ${chartColors.expenses} 35%, var(--card))` }}
@@ -110,7 +121,7 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span className="size-2.5 rounded-sm" style={{ backgroundColor: chartColors.expenses }} />
-            Spent so far <strong className="text-foreground">{formatRM(spent)}</strong>
+            Spent so far <strong className="text-foreground">{formatRM(spentToDate)}</strong>
           </span>
           <span className="flex items-center gap-1.5">
             <span className="size-2.5 rounded-sm" style={{ backgroundColor: `color-mix(in srgb, ${chartColors.expenses} 35%, var(--card))` }} />
@@ -148,6 +159,11 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
             </Line>
           )}
           {recurringSpent > 0 && <Line label="Recurring bills already added">{formatRM(recurringSpent)}</Line>}
+          {scheduled > 0 && (
+            <Line label="Already added for later this month">
+              {formatRM(scheduled)} · {scheduledNames}
+            </Line>
+          )}
           {refunds > 0 && <Line label="Refunds, taken off once">−{formatRM(refunds)}</Line>}
           {upcomingRecurring > 0 && (
             <Line label="Recurring bills still to come">
@@ -158,7 +174,8 @@ export default function ForecastCard({ forecast, month, income, previousExpenses
         <div className="mt-3 space-y-1.5 text-muted-foreground">
           <p>
             What you’ve spent so far, plus your everyday spending rate for each day left, plus recurring bills that haven’t been
-            added yet. Recurring bills like rent aren’t counted in the daily rate, so they aren’t repeated.
+            added yet, plus anything you’ve already added for a later date. Recurring bills like rent and those later payments
+            aren’t counted in the daily rate, so they aren’t repeated.
           </p>
           <p>
             It assumes the rest of {format(month, 'MMMM')} looks like the days so far. A one-off purchase, spending you haven’t
