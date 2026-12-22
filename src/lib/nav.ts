@@ -106,4 +106,5 @@ export const links = navGroups.flatMap((g) => g.links)
 export const tabLinks = links.slice(0, 3)
 export const moreLinks = [...links.slice(3), accountLink]
 
-export const isCurrent = (pathname: string, to: string) => (to === '/' ? pathname === '/' : pathname.startsWith(to))
+// the page itself or one below it: /accounts isn't /account
+export const isCurrent = (pathname: string, to: string) => pathname === to || (to !== '/' && pathname.startsWith(`${to}/`))

@@ -1,19 +1,7 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { lazy, Suspense, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { addMonths, format, getDaysInMonth, startOfMonth } from 'date-fns'
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  CalendarDays,
-  ChartBar,
-  ChartColumn,
-  ChevronDown,
-  Percent,
-  PiggyBank,
-  Plus,
-  ReceiptText,
-  Target,
-} from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, ChartBar, ChartColumn, Percent, PiggyBank, Plus, ReceiptText, Target } from 'lucide-react'
 import BudgetSummary from '../components/BudgetSummary'
 import DashboardHero from '../components/DashboardHero'
 import DueRecurring from '../components/DueRecurring'
@@ -34,6 +22,7 @@ import StatTile, { type Delta } from '../components/StatTile'
 import CategoryBreakdown from '../components/charts/CategoryBreakdown'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { useBudgets } from '../hooks/useBudgets'
 import { useCategories } from '../hooks/useCategories'
@@ -58,6 +47,10 @@ const chartPlaceholder = <div className="h-56 animate-pulse rounded-xl bg-muted/
 
 export default function Dashboard() {
   const [month, setMonth] = useState(() => startOfMonth(new Date()))
+  // Overview, or the longer view (Trends); in the address so Back and a refresh keep it
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'trends' ? 'trends' : 'overview'
+  const setView = (next: string) => setParams(next === 'trends' ? { view: 'trends' } : {}, { replace: true })
   const { categories } = useCategories()
   const { transactions, loading, error } = useTransactions(month)
   // read the clock once; the forecast only applies to the month we're in
@@ -71,7 +64,9 @@ export default function Dashboard() {
   const goalsSummary = progressComplete ? (
     <GoalsSummary goals={goals} />
   ) : (
-    <p className="text-sm text-muted-foreground">Couldn’t load the transfers linked to your goals, so their progress isn’t shown. Pull down to refresh.</p>
+    <p className="text-sm text-muted-foreground">
+      Couldn’t load the transfers linked to your goals, so their progress isn’t shown. Pull down to refresh.
+    </p>
   )
   const { items: recurring } = useRecurring()
   const accounts = useAccounts()
@@ -112,187 +107,219 @@ export default function Dashboard() {
         title="Dashboard"
         // on phones the month picker right below already says which month
         description={<span className="hidden sm:inline">Your money in {monthName}</span>}
-        actions={<MonthPicker month={month} onChange={setMonth} />}
+        actions={
+          <div className="flex items-center gap-2">
+            <MonthPicker month={month} onChange={setMonth} />
+            {/* phones have the + in the tab bar */}
+            <Button asChild className="hidden sm:inline-flex">
+              <Link to="/transactions#add">
+                <Plus /> Add transaction
+              </Link>
+            </Button>
+          </div>
+        }
       />
 
       {error && <ErrorAlert message={error} />}
 
-      {/* Surplus card + four stat tiles */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <DashboardHero
-            month={month}
-            surplus={surplus}
-            income={income}
-            expenses={expenses}
-            current={current}
-            balance={{
-              // before the accounts migration, or with no accounts yet, the card invites you to add them
-              state: !accounts.loaded ? 'loading' : accounts.active.length === 0 ? 'none' : 'ready',
-              total: accounts.netWorth,
-              owed: accounts.owed,
-              count: accounts.active.length,
-            }}
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-7">
-          <StatTile
-            label="Income"
-            value={<CountUp value={income} />}
-            icon={ArrowDownLeft}
-            keyColor={chartColors.income}
-            delta={previous ? change(income, previous.income, previousName, true) : undefined}
-          />
-          <StatTile
-            label="Expenses"
-            value={<CountUp value={expenses} />}
-            icon={ArrowUpRight}
-            keyColor={chartColors.expenses}
-            delta={previous ? change(expenses, previous.expenses, previousName, false) : undefined}
-            detail={[refunds > 0 && `After ${formatRM(refunds)} of refunds`, transfersOut > 0 && `${formatRM(transfersOut)} of transfers not counted`].filter(Boolean).join(' · ') || undefined}
-          />
-          <StatTile
-            label="Kept from income"
-            info="kept"
-            className="hidden sm:flex"
-            value={rate === null ? '—' : `${rate}%`}
-            icon={Percent}
-            delta={rate !== null && previousRate !== null ? rateChange(rate, previousRate, previousName, previousIn) : undefined}
-            detail={rate === null ? 'Add income to see it' : undefined}
-          />
-          <StatTile
-            label="In savings goals"
-            value={progressComplete ? <CountUp value={goalsSaved} /> : '—'}
-            icon={PiggyBank}
-            detail={
-              !progressComplete
-                ? 'Couldn’t load linked transfers'
-                : goals.length
-                  ? `Across ${goals.length} goal${goals.length === 1 ? '' : 's'}`
-                  : 'No goals yet'
-            }
-            to="/goals"
-            className="hidden sm:block"
-          />
-        </div>
-      </div>
+      {/* tabs, as on shadcn-admin's dashboard: this month first, the longer view a tap away (its
+          charts only load when it's opened) */}
+      <Tabs value={view} onValueChange={setView} className="gap-6">
+        <TabsList aria-label="Dashboard view" className="h-10! w-full sm:h-9! sm:w-fit">
+          <TabsTrigger value="overview" className="px-4 font-semibold">
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="trends" className="px-4 font-semibold">
+            Trends
+          </TabsTrigger>
+        </TabsList>
 
-      {/* new accounts: what to set up first; it disappears once everything's done */}
-      <GettingStarted />
-
-      {/* this month: what to do next, then where the month is heading (once there's something to go on).
-          On desktop the priorities fill the left; the forecast and your accounts stack on the right at
-          their own heights. Bills to confirm follow, full width. Phones keep this order top to bottom. */}
-      <div className={cn('grid grid-cols-1 gap-6 empty:hidden', thisMonth && 'lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start')}>
-        {thisMonth && (
-          <PrioritiesCard
-            className="lg:col-span-5 lg:row-span-2"
-            priorities={buildPriorities({
-              today,
-              income,
-              transactions: counted,
-              recurring: countedRecurring,
-              budgets,
-              categories,
-              goals: progressComplete ? goals : [],
-              due: dueToConfirm(recurring, today).map(({ item, due }) => ({ description: item.description, date: due.date })),
-            })}
-          />
-        )}
-        {thisMonth && (
-          <ForecastCard
-            forecast={forecastMonth(counted, countedRecurring, today)}
-            month={month}
-            income={income}
-            previousExpenses={fullPrevious?.expenses}
-            previousName={fullPreviousName}
-            className="lg:col-span-7"
-          />
-        )}
-        <DueRecurring categories={categories} className={thisMonth ? 'lg:col-span-12 lg:row-start-3' : undefined} />
-        <AccountsSummary className={thisMonth ? 'lg:col-span-7 lg:col-start-6 lg:row-start-2' : undefined} />
-      </div>
-
-      {empty ? (
-        <Card>
-          <EmptyState
-            title="Nothing here yet"
-            action={
-              <Button asChild>
-                <Link to="/transactions#add">
-                  <Plus /> Add a transaction
-                </Link>
-              </Button>
-            }
-          >
-            No transactions in {monthName}. Add one and your charts will fill in here.
-          </EmptyState>
-        </Card>
-      ) : (
-        <>
-          {/* past months: no forecast, so show how each budget ended up */}
-          {!showForecast && budgets.length > 0 && (
-            <SectionCard title="Budgets" description="Closest to their limit first" icon={Target}>
-              <BudgetSummary budgets={budgets} categories={categories} transactions={counted} pace={monthProgress(month)} />
-            </SectionCard>
-          )}
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <SectionCard
-              title="Recent transactions"
-              description={monthName}
-              icon={ReceiptText}
-              className="lg:col-span-7"
-              actions={
-                <Button asChild variant="ghost" size="sm" className="font-bold text-primary hover:text-primary">
-                  <Link to="/transactions">See all</Link>
-                </Button>
-              }
-            >
-              <RecentTransactions transactions={transactions} categories={categories} />
-            </SectionCard>
-            <SectionCard
-              title="Spending by category"
-              description="Where your money went"
-              icon={ChartBar}
-              tone="orange"
-              className="lg:col-span-5"
-            >
-              <CategoryBreakdown transactions={counted} categories={categories} month={month} />
-            </SectionCard>
+        <TabsContent value="overview" className="space-y-6">
+          {/* Surplus card + four stat tiles */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <DashboardHero
+                month={month}
+                surplus={surplus}
+                income={income}
+                expenses={expenses}
+                current={current}
+                balance={{
+                  // before the accounts migration, or with no accounts yet, the card invites you to add them
+                  state: !accounts.loaded ? 'loading' : accounts.active.length === 0 ? 'none' : 'ready',
+                  total: accounts.netWorth,
+                  owed: accounts.owed,
+                  count: accounts.active.length,
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-7">
+              <StatTile
+                label="Income"
+                value={<CountUp value={income} />}
+                icon={ArrowDownLeft}
+                keyColor={chartColors.income}
+                delta={previous ? change(income, previous.income, previousName, true) : undefined}
+              />
+              <StatTile
+                label="Expenses"
+                value={<CountUp value={expenses} />}
+                icon={ArrowUpRight}
+                keyColor={chartColors.expenses}
+                delta={previous ? change(expenses, previous.expenses, previousName, false) : undefined}
+                detail={
+                  [refunds > 0 && `After ${formatRM(refunds)} of refunds`, transfersOut > 0 && `${formatRM(transfersOut)} of transfers not counted`]
+                    .filter(Boolean)
+                    .join(' · ') || undefined
+                }
+              />
+              <StatTile
+                label="Kept from income"
+                info="kept"
+                className="hidden sm:flex"
+                value={rate === null ? '—' : `${rate}%`}
+                icon={Percent}
+                delta={rate !== null && previousRate !== null ? rateChange(rate, previousRate, previousName, previousIn) : undefined}
+                detail={rate === null ? 'Add income to see it' : undefined}
+              />
+              <StatTile
+                label="In savings goals"
+                value={progressComplete ? <CountUp value={goalsSaved} /> : '—'}
+                icon={PiggyBank}
+                detail={
+                  !progressComplete
+                    ? 'Couldn’t load linked transfers'
+                    : goals.length
+                      ? `Across ${goals.length} goal${goals.length === 1 ? '' : 's'}`
+                      : 'No goals yet'
+                }
+                to="/goals"
+                className="hidden sm:block"
+              />
+            </div>
           </div>
 
-          {/* the longer view, for when you want it */}
-          <MoreInsights summary="6-month trend, daily spending and savings goals">
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <SectionCard title="Money in and out" description="Income and expenses, last 6 months" icon={ChartColumn} className="lg:col-span-7">
-                <Suspense fallback={chartPlaceholder}>
-                  <MonthlyTrendChart totals={totals} />
-                </Suspense>
+          {/* new accounts: what to set up first; it disappears once everything's done */}
+          <GettingStarted />
+
+          {/* this month: what to do next, then where the month is heading (once there's something to go on).
+          On desktop the priorities fill the left; the forecast and your accounts stack on the right at
+          their own heights. Bills to confirm follow, full width. Phones keep this order top to bottom. */}
+          <div className={cn('grid grid-cols-1 gap-6 empty:hidden', thisMonth && 'lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start')}>
+            {thisMonth && (
+              <PrioritiesCard
+                className="lg:col-span-5 lg:row-span-2"
+                priorities={buildPriorities({
+                  today,
+                  income,
+                  transactions: counted,
+                  recurring: countedRecurring,
+                  budgets,
+                  categories,
+                  goals: progressComplete ? goals : [],
+                  due: dueToConfirm(recurring, today).map(({ item, due }) => ({ description: item.description, date: due.date })),
+                })}
+              />
+            )}
+            {thisMonth && (
+              <ForecastCard
+                forecast={forecastMonth(counted, countedRecurring, today)}
+                month={month}
+                income={income}
+                previousExpenses={fullPrevious?.expenses}
+                previousName={fullPreviousName}
+                className="lg:col-span-7"
+              />
+            )}
+            <DueRecurring categories={categories} className={thisMonth ? 'lg:col-span-12 lg:row-start-3' : undefined} />
+            <AccountsSummary className={thisMonth ? 'lg:col-span-7 lg:col-start-6 lg:row-start-2' : undefined} />
+          </div>
+
+          {empty ? (
+            <Card>
+              <EmptyState
+                title="Nothing here yet"
+                action={
+                  <Button asChild>
+                    <Link to="/transactions#add">
+                      <Plus /> Add a transaction
+                    </Link>
+                  </Button>
+                }
+              >
+                No transactions in {monthName}. Add one and your charts will fill in here.
+              </EmptyState>
+            </Card>
+          ) : (
+            <>
+              {/* past months: no forecast, so show how each budget ended up */}
+              {!showForecast && budgets.length > 0 && (
+                <SectionCard title="Budgets" description="Closest to their limit first" icon={Target}>
+                  <BudgetSummary budgets={budgets} categories={categories} transactions={counted} pace={monthProgress(month)} />
+                </SectionCard>
+              )}
+
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                <SectionCard
+                  title="Recent transactions"
+                  description={monthName}
+                  icon={ReceiptText}
+                  className="lg:col-span-7"
+                  actions={
+                    <Button asChild variant="ghost" size="sm" className="font-bold text-primary hover:text-primary">
+                      <Link to="/transactions">See all</Link>
+                    </Button>
+                  }
+                >
+                  <RecentTransactions transactions={transactions} categories={categories} />
+                </SectionCard>
+                <SectionCard title="Spending by category" description="Where your money went" icon={ChartBar} tone="orange" className="lg:col-span-5">
+                  <CategoryBreakdown transactions={counted} categories={categories} month={month} />
+                </SectionCard>
+              </div>
+            </>
+          )}
+
+          {empty && (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <SectionCard title="Budgets" description="Closest to their limit first" icon={Target}>
+                <BudgetSummary budgets={budgets} categories={categories} transactions={counted} pace={monthProgress(month)} />
               </SectionCard>
-              <SectionCard title="Savings goals" description="Unfinished goals first" icon={PiggyBank} className="lg:col-span-5">
+              <SectionCard title="Savings goals" description="Unfinished goals first" icon={PiggyBank}>
                 {goalsSummary}
               </SectionCard>
             </div>
-            <SectionCard title="Daily spending" description={`How much you spent each day in ${format(month, 'MMMM')}`} icon={CalendarDays} tone="orange">
+          )}
+        </TabsContent>
+
+        {/* the longer view: six months, each day of this one, and your goals */}
+        <TabsContent value="trends" className="space-y-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <SectionCard title="Money in and out" description="Income and expenses, last 6 months" icon={ChartColumn} className="lg:col-span-7">
+              <Suspense fallback={chartPlaceholder}>
+                <MonthlyTrendChart totals={totals} />
+              </Suspense>
+            </SectionCard>
+            <SectionCard title="Savings goals" description="Unfinished goals first" icon={PiggyBank} className="lg:col-span-5">
+              {goalsSummary}
+            </SectionCard>
+          </div>
+          <SectionCard
+            title="Daily spending"
+            description={`How much you spent each day in ${format(month, 'MMMM')}`}
+            icon={CalendarDays}
+            tone="orange"
+          >
+            {empty ? (
+              <p className="text-sm text-muted-foreground">No spending recorded in {monthName}.</p>
+            ) : (
               <Suspense fallback={chartPlaceholder}>
                 <DailySpendingChart transactions={counted} month={month} />
               </Suspense>
-            </SectionCard>
-          </MoreInsights>
-        </>
-      )}
-
-      {empty && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <SectionCard title="Budgets" description="Closest to their limit first" icon={Target}>
-            <BudgetSummary budgets={budgets} categories={categories} transactions={counted} pace={monthProgress(month)} />
+            )}
           </SectionCard>
-          <SectionCard title="Savings goals" description="Unfinished goals first" icon={PiggyBank}>
-            {goalsSummary}
-          </SectionCard>
-        </div>
-      )}
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }
@@ -320,43 +347,4 @@ function rateChange(rate: number, previousRate: number, previousName: string, pr
     direction: diff > 0 ? 'up' : 'down',
     good: diff > 0,
   }
-}
-
-const MORE_KEY = 'monetra:dashboard-more'
-
-// Extra charts stay folded away until asked for; the choice is remembered on this device
-function MoreInsights({ summary, children }: { summary: string; children: ReactNode }) {
-  const [open, setOpen] = useState(() => {
-    try {
-      return localStorage.getItem(MORE_KEY) === 'open'
-    } catch {
-      return false
-    }
-  })
-  function toggle() {
-    const next = !open
-    setOpen(next)
-    try {
-      localStorage.setItem(MORE_KEY, next ? 'open' : 'closed')
-    } catch {
-      // storage blocked: it just won't be remembered
-    }
-  }
-  return (
-    <section className="space-y-6">
-      <Button
-        variant="outline"
-        onClick={toggle}
-        aria-expanded={open}
-        className="h-auto w-full justify-between rounded-2xl px-5 py-3.5 text-left whitespace-normal"
-      >
-        <span>
-          <span className="block font-bold">{open ? 'Show less' : 'More insights'}</span>
-          {!open && <span className="block text-xs font-normal text-muted-foreground">{summary}</span>}
-        </span>
-        <ChevronDown className={cn('size-5 shrink-0 transition-transform', open && 'rotate-180')} aria-hidden="true" />
-      </Button>
-      {open && children}
-    </section>
-  )
 }
