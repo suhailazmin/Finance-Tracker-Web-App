@@ -15,6 +15,8 @@ const db = vi.hoisted(() => ({
   writes: 0,
   userId: 'u1',
   onWrite: undefined as undefined | (() => void),
+  // a write can be held up on its way to the database (a slow connection), then arrive later
+  hold: undefined as undefined | (() => Promise<void>),
 }))
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }))
@@ -25,6 +27,7 @@ vi.mock('./supabase', async () => {
   async function write(apply: () => void) {
     db.writes++
     db.onWrite?.()
+    await db.hold?.()
     const action = db.plan.shift() ?? 'ok'
     if (action === 'drop') return offline
     if (action === 'refuse') return { error: { message: 'insert or update on table "transactions" violates foreign key constraint', code: '23503' }, status: 409 }
@@ -65,6 +68,33 @@ vi.stubGlobal('localStorage', {
 })
 vi.stubGlobal('navigator', { onLine: true })
 
+// Web Locks as browsers have them: one holder per name at a time, shared by every tab
+function withLocks() {
+  const queues = new Map<string, Promise<unknown>>()
+  vi.stubGlobal('navigator', {
+    onLine: true,
+    locks: {
+      request: <T>(name: string, fn: () => Promise<T>) => {
+        const run = (queues.get(name) ?? Promise.resolve()).then(fn)
+        queues.set(name, run.catch(() => {}))
+        return run
+      },
+    },
+  })
+}
+
+// holds up the next write until release() is called; later writes go straight through
+function holdNextWrite() {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  db.hold = () => {
+    db.hold = undefined
+    return gate
+  }
+  return release
+}
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+
 // a fresh copy of the app's outbox over the same storage: reopening the app, or another tab
 async function openApp() {
   vi.resetModules()
@@ -88,6 +118,8 @@ beforeEach(() => {
   db.writes = 0
   db.userId = 'u1'
   db.onWrite = undefined
+  db.hold = undefined
+  vi.stubGlobal('navigator', { onLine: true })
 })
 
 describe('offline sync', () => {
@@ -238,5 +270,46 @@ describe('offline sync', () => {
     expect(kept).toBe(false)
     await app.flushOutbox()
     expect(saved('Kept in memory')).toHaveLength(1)
+  })
+})
+
+describe('two tabs syncing at once', () => {
+  // Coming back online fires in every open tab, so both start sending the same waiting entries.
+  // Tab A's send of an entry is slow to arrive; meanwhile the entry is changed and tab B syncs.
+  async function race(change: (tabB: Awaited<ReturnType<typeof openApp>>, id: string) => void) {
+    withLocks()
+    const tabA = await openApp()
+    const tabB = await openApp()
+    const { item } = await tabA.queueTransaction(expense('Lunch', 10))
+    const release = holdNextWrite()
+    const a = tabA.flushOutbox() // the first version, held up on the way
+    await vi.waitFor(() => expect(db.writes).toBe(1))
+    change(tabB, item.id)
+    const b = tabB.flushOutbox()
+    await tick() // without coordination, tab B's newer version arrives first
+    release() // then tab A's older one arrives
+    await Promise.all([a, b])
+  }
+
+  it('never lets an older version arrive after an edit', async () => {
+    await race((tab, id) => tab.updatePending(id, expense('Lunch with Ali', 12)))
+    expect(saved('Lunch')).toHaveLength(0)
+    expect(saved('Lunch with Ali')).toHaveLength(1)
+    const reopened = await openApp()
+    expect(await reopened.flushOutbox()).toEqual({ sent: 0, failed: 0 }) // nothing left waiting
+  })
+
+  it('never brings back an entry deleted in the other tab', async () => {
+    await race((tab, id) => tab.removePending(id))
+    expect(db.rows).toHaveLength(0)
+  })
+
+  it('still sends everything when the browser has no Web Locks', async () => {
+    const tabA = await openApp()
+    const tabB = await openApp()
+    await tabA.queueTransaction(expense('Tab A lunch', 10))
+    await tabB.queueTransaction(expense('Tab B dinner', 20))
+    await Promise.all([tabA.flushOutbox(), tabB.flushOutbox()])
+    expect(db.rows.map((r) => r.description).sort()).toEqual(['Tab A lunch', 'Tab B dinner'])
   })
 })

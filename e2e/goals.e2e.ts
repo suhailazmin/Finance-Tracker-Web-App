@@ -42,7 +42,8 @@ test('withdrawing more than is saved is refused', async ({ page, db }) => {
 test('when linked transfers fail to load, progress is flagged and can’t be changed', async ({ page, db }, testInfo) => {
   // only the request for transfers linked to goals fails (a page route goes before the fake database)
   const linksRequest = (url: URL) => url.pathname.endsWith('/rest/v1/transactions') && url.searchParams.get('goal_id') === 'not.is.null'
-  await page.route(linksRequest, (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"upstream timeout"}' }))
+  // a 500, not a 503: the database client retries a 503 for several seconds before giving up
+  await page.route(linksRequest, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"internal error"}' }))
 
   await page.goto('/goals')
   await expect(page.getByText('Couldn’t load the transfers linked to your goals')).toBeVisible()
