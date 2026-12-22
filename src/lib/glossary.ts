@@ -15,7 +15,7 @@ export const GLOSSARY = {
   },
   forecast: {
     title: 'Month-end forecast',
-    text: 'A guess at what you’ll have spent by the end of the month if you keep spending the way you have so far, plus recurring bills still to come. The more of the month that has passed, the more reliable it is.',
+    text: 'A guess at what you’ll have spent by the end of the month if you keep spending the way you have so far, plus recurring bills still to come and anything you’ve already added for a later date. The more of the month that has passed, the more reliable it is.',
   },
   priorities: {
     title: 'Your priorities',
