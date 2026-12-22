@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-dashboard.png" alt="Monetra dashboard on desktop: a greeting and your total balance, stat tiles, your priorities and the month-end forecast" width="900" />
+  <img src="docs/screenshots/desktop-dashboard.png" alt="Monetra dashboard on desktop: the sidebar, a greeting and your total balance, stat tiles, your priorities and the month-end forecast" width="900" />
 </p>
 
 ## Screenshots
@@ -30,11 +30,13 @@ Monetra works on desktop and phone. On a phone it installs to the Home Screen, o
 | <img src="docs/screenshots/phone-import.png" alt="Reviewing a bank CSV before importing, with categories filled in from rules" width="200" /> | <img src="docs/screenshots/phone-dark.png" alt="Transactions page in dark mode, with your history first" width="200" /> | <img src="docs/screenshots/phone-login.png" alt="Sign-in page with Google and email options" width="200" /> |
 
 <details>
-<summary>More: dark mode on desktop, and the Categories page</summary>
+<summary>More: the Transactions table, dark mode on desktop, and the Categories page</summary>
 <br />
+<img src="docs/screenshots/desktop-transactions.png" alt="Transactions on desktop: a sortable table with search, Category, Type and Dates filters, and a menu on each row" width="880" />
+<br /><br />
 <img src="docs/screenshots/desktop-dashboard-dark.png" alt="Dashboard on desktop in dark mode" width="880" />
 <br /><br />
-<img src="docs/screenshots/desktop-categories.png" alt="Categories page with a colour picker, a live icon preview and a transfer category" width="880" />
+<img src="docs/screenshots/desktop-categories.png" alt="Categories page: expense and income categories side by side, with a transfer category and suggested categories to add" width="880" />
 </details>
 
 <sub>Screenshots use made-up sample data.</sub>
