@@ -19,7 +19,9 @@ Supabase holds the data and handles sign-in. It runs on Vercel.
   sign-in). Every PR gets its own preview link.
 - Branch new work from `staging` and open PRs into `staging`. Publish with a `staging` → `main`
   PR, and only when the user asks.
-- Urgent live fix: branch from `main`, PR into `main`, then merge `main` back into `staging`.
+- Urgent live fix: branch from `main`, PR into `main`, then a `main` → `staging` PR.
+- A GitHub ruleset blocks pushing straight to `main` or `staging`: changes go in only through
+  a PR with green CI (`check` and `browser tests`).
 - Two Supabase projects. Live is used by `main`. Staging is used by `staging`, PR previews and
   `.env.local`, so local work never touches real data.
 - Reminders (`scripts/send-reminders.ts`) run daily from GitHub Actions, on the live project only.
