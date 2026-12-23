@@ -92,6 +92,6 @@ Sign-in settings, updating an older database, the scripts and tests: [docs/setup
 | --- | --- |
 | [Features](docs/features.md) | Everything Monetra does, in detail |
 | [Setup](docs/setup.md) | Running it locally: the database, migrations for older databases, sign-in settings, scripts, tests, CI, Dependabot and the project structure |
-| [Deploying](docs/deploying.md) | Vercel, the feature → `staging` → `main` workflow, the live and staging databases, and keeping Supabase awake |
+| [Deploying](docs/deploying.md) | Vercel, the feature → `staging` → `main` workflow, protected branches, the live and staging databases, and keeping Supabase awake |
 | [Bill reminders](docs/reminders.md) | Turning on phone notifications for bills and budgets |
 | [Receipt scanning](docs/receipt-scanning.md) | The Claude API key, spend limits, daily scan limits and the on-phone fallback |

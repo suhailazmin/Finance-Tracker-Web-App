@@ -30,12 +30,22 @@ feature branch ──PR──▶ staging ──PR──▶ main
 
 **Changing the database:** add the change as a new file in `supabase/migrations/` and the same statements to `supabase/schema.sql`. Run the migration on the **staging** project when the PR merges into `staging`, and on the **live** project just before publishing. Never the other way round: the live app should only meet a database change that's already been tried.
 
-**Urgent fix to the live app:** branch from `main`, open the PR straight into `main`, then merge `main` into `staging` so the two don't drift apart.
+**Urgent fix to the live app:** branch from `main`, open the PR straight into `main`, then open a pull request from `main` into `staging` and merge it, so the two don't drift apart. Pushing straight to `staging` is refused (see [Protected branches](#protected-branches)).
 
 **Things to know about staging:**
 - It has its **own database** (see below), so accounts and data there are separate from the live app. Sign up again on staging; your live sign-in won't work there.
 - After a staging deploy, an open copy of the app keeps running the old version until you press **Reload** on the prompt. If staging still shows live data after the database switch, clear the site's data (DevTools → **Application → Storage → Clear site data**).
 - Nothing stops a pull request from targeting `main` directly, so check the base branch says `staging` when opening one.
+
+## Protected branches
+
+A GitHub ruleset, **Protect main and staging** (under **Settings → Rules → Rulesets**), applies to both branches:
+
+- Changes only arrive through a pull request. Pushing straight to `main` or `staging` is refused.
+- A pull request can only be merged once both CI checks, `check` and `browser tests`, have passed.
+- Neither branch can be deleted or force-pushed.
+
+In an emergency, a repository admin can still merge a pull request whose checks haven't passed, using the bypass option when merging. GitHub's **Automatically delete head branches** setting is off on purpose, so feature branches are deleted by hand after merging (step 3 above).
 
 ## Two databases: live and staging
 
